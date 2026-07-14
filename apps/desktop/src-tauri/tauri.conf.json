@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Houma.gg",
+  "version": "1.0.0-beta.1",
+  "identifier": "com.draftlab.aram",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "Houma.gg / ARAM",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 680,
+        "minHeight": 560,
+        "resizable": true,
+        "decorations": false,
+        "fullscreen": false
+      },
+      {
+        "label": "overlay",
+        "title": "Houma.gg ARAM Overlay",
+        "url": "index.html",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 960,
+        "minHeight": 540,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "category": "Utility",
+    "shortDescription": "Houma.gg private, read-only ARAM companion",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg2RDVEREI5MzNCNjBCOTgKUldTWUM3WXp1ZDNWaG42eXp5UWdwdi9jQmEyQXl3Y2w2bjZia2F3YjN3Z0Zrb3l4emtkQ1JJNjYK",
+      "endpoints": [
+        "https://github.com/sdnay/houma.gg/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

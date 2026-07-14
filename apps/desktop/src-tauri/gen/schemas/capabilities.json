@@ -1,0 +1,1 @@
+{"main-window":{"identifier":"main-window","description":"Minimal permissions for the Houma.gg ARAM windows","local":true,"windows":["main","overlay"],"permissions":["core:default","core:window:allow-close","core:window:allow-hide","core:window:allow-minimize","core:window:allow-toggle-maximize","core:window:allow-start-dragging"]}}

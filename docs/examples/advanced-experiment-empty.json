@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "candidateFamily": "hierarchical_bayesian",
+  "algorithmVersion": "hierarchical-beta-binomial-v1",
+  "baselineAlgorithmVersion": "draft-outcome-logistic-v1",
+  "minimumObservations": 500,
+  "datasetSpec": {
+    "patches": [
+      "16.13"
+    ],
+    "source": "authorized_draft_compositions"
+  },
+  "temporalSplit": {
+    "trainEnd": "2026-07-01T00:00:00Z",
+    "evaluationEnd": "2027-01-01T00:00:00Z"
+  },
+  "sourceContentSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "rollbackArtifactSha256": null,
+  "costs": {
+    "train_seconds": 0,
+    "artifact_bytes": 0,
+    "serving_p50_ms": 0,
+    "serving_p95_ms": 0
+  },
+  "referenceCandidateProbabilities": [],
+  "predictions": []
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "requests": [
+    {
+      "regionalRoute": "europe",
+      "matchId": "EUW1_7123456789"
+    },
+    {
+      "regionalRoute": "americas",
+      "matchId": "NA1_5123456789"
+    }
+  ]
+}

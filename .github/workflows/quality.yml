@@ -1,0 +1,94 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.15.9
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
+        with:
+          toolchain: stable
+          components: rustfmt
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install chromium
+      - name: Check desktop frontend
+        run: |
+          pnpm --filter @houma/desktop lint
+          pnpm --filter @houma/desktop typecheck
+          pnpm --filter @houma/desktop test
+          pnpm --filter @houma/desktop test:e2e
+      - name: Check native desktop
+        run: |
+          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
+          cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+  data-and-api:
+    name: ARAM corpus and API
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.15.9
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Python and uv
+        uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff # v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Create non-secret test environment
+        run: cp .env.example .env
+      - name: Start PostgreSQL
+        run: docker compose --env-file .env -f infra/docker/compose.yaml up -d --wait postgres
+      - name: Apply migrations
+        run: pnpm db:migrate
+      - name: Check API
+        run: |
+          pnpm --filter @lol/api lint
+          pnpm --filter @lol/api typecheck
+          pnpm --filter @lol/api test
+      - name: Check ingestion and corpus
+        run: |
+          pnpm --filter @lol/ingest lint
+          pnpm --filter @lol/ingest typecheck
+          pnpm --filter @lol/ingest test
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose --env-file .env -f infra/docker/compose.yaml down --volumes

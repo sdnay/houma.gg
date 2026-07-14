@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "file": "communitydragon-arena-en_us-2026-07-14.json",
+      "sourceUrl": "https://raw.communitydragon.org/latest/cdragon/arena/en_us.json",
+      "retrievedAt": "2026-07-14",
+      "sha256": "65ba0ecf2ebcd347d90a70084d3ad705ce9cb3589729a837b21999fb887c0696",
+      "purpose": "Static augment mechanics fallback used for kit-affinity explanations; never used as win-rate evidence."
+    },
+    {
+      "file": "ddragon-champion-spells-en_us-16.13.1.json",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/16.13.1/data/en_US/championFull.json",
+      "retrievedAt": "2026-07-14",
+      "sha256": "0a689b8c086906b862dcd9506ebfb94e35aeebcbdc8253e9c15d22361e244c21",
+      "purpose": "Official champion spell names and descriptions used by the local skill recommendation engine."
+    }
+  ]
+}

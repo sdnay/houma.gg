@@ -1,0 +1,37 @@
+{
+  "name": "@lol/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --env-file=../../.env node_modules/vitest/vitest.mjs run",
+    "lint": "eslint src --max-warnings=0",
+    "db:migrate": "tsx --env-file=../../.env src/database/migrate.ts",
+    "organization:create": "tsx --env-file=../../.env src/cli/createOrganization.ts",
+    "readiness:local": "tsx --env-file=../../.env src/cli/localReadiness.ts"
+  },
+  "dependencies": {
+    "@lol/domain": "workspace:*",
+    "@fastify/cors": "^11.3.0",
+    "@fastify/helmet": "^13.1.0",
+    "@fastify/rate-limit": "^11.1.0",
+    "fastify": "^5.10.0",
+    "jose": "^6.2.3",
+    "postgres": "^3.4.9",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.31.0",
+    "@types/node": "^22.16.0",
+    "eslint": "^9.31.0",
+    "globals": "^16.3.0",
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.38.0",
+    "vitest": "^3.2.4"
+  }
+}
