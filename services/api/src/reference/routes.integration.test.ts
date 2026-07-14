@@ -16,11 +16,13 @@ integrationDescribe("authenticated Riot reference API", () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let organizationId: string;
   let patchId: string;
+  let secondaryPatchId: string;
   let ingestionRunId: string;
   let sourceDocumentId: string;
   let patchRegistrySyncId: string;
   let freshnessCheckId: string;
   const version = `2000000000.${randomInt(100_000, 999_999)}.1`;
+  const secondaryVersion = `1999999999.${randomInt(100_000, 999_999)}.1`;
   const championId = randomInt(1_500_000_000, 1_600_000_000);
   const itemId = randomInt(1_600_000_001, 1_700_000_000);
   const sourceSha = createHash("sha256").update(randomUUID()).digest("hex");
@@ -53,7 +55,7 @@ integrationDescribe("authenticated Riot reference API", () => {
       values (${organizationId}, 'reference-member', 'viewer')
     `;
 
-    const patches = await adminDatabase<{ id: string }[]>`
+    const patches = await adminDatabase<{ id: string; data_dragon_version: string }[]>`
       insert into riot_static.patches (
         data_dragon_version,
         version_major,
@@ -62,18 +64,19 @@ integrationDescribe("authenticated Riot reference API", () => {
         source_url,
         first_discovered_at,
         last_ingested_at
-      ) values (
-        ${version},
-        2000000000,
-        ${Number(version.split(".")[1])},
-        1,
-        'https://example.test/api/versions.json',
-        now(),
-        now()
+      ) values
+      (
+        ${version}, 2000000000, ${Number(version.split(".")[1])}, 1,
+        'https://example.test/api/versions.json', now(), now()
+      ),
+      (
+        ${secondaryVersion}, 1999999999, ${Number(secondaryVersion.split(".")[1])}, 1,
+        'https://example.test/api/versions.json', now(), now()
       )
-      returning id
+      returning id, data_dragon_version
     `;
-    patchId = patches[0]!.id;
+    patchId = patches.find((patch) => patch.data_dragon_version === version)!.id;
+    secondaryPatchId = patches.find((patch) => patch.data_dragon_version === secondaryVersion)!.id;
 
     const runs = await adminDatabase<{ id: string }[]>`
       insert into riot_static.ingestion_runs (
@@ -301,7 +304,7 @@ integrationDescribe("authenticated Riot reference API", () => {
       delete from riot_static.ingestion_run_documents where ingestion_run_id = ${ingestionRunId}
     `;
     await adminDatabase`delete from riot_static.ingestion_runs where id = ${ingestionRunId}`;
-    await adminDatabase`delete from riot_static.patches where id = ${patchId}`;
+    await adminDatabase`delete from riot_static.patches where id in (${patchId}, ${secondaryPatchId})`;
     await adminDatabase`delete from riot_static.patch_registry_entries where version = ${version}`;
     await adminDatabase`delete from riot_static.patch_registry_syncs where id = ${patchRegistrySyncId}`;
     await adminDatabase`

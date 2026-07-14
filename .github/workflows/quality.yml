@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install chromium
+        run: pnpm --filter @houma/desktop exec playwright install chromium
       - name: Check desktop frontend
         run: |
           pnpm --filter @houma/desktop lint

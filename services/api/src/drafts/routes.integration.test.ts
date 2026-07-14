@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { STANDARD_DRAFT_SEQUENCE } from "@lol/domain";
@@ -22,6 +22,7 @@ integrationDescribe("draft session API PostgreSQL integration", () => {
   let esportsTeamId: string;
   let esportsPlayerId: string;
   let esportsSyncRunId: string;
+  let testChampionBaseId: number;
 
   const identityVerifier: IdentityVerifier = {
     verify: (token) => token === "coach-token"
@@ -46,10 +47,13 @@ integrationDescribe("draft session API PostgreSQL integration", () => {
         (${organizationAId}, 'draft-coach', 'coach'),
         (${organizationBId}, 'draft-coach', 'coach')
     `;
+    testChampionBaseId = randomInt(1_700_000_000, 1_750_000_000);
     championIds = (await adminDatabase<{ id: number }[]>`
-      select id from riot_static.champions order by id limit 25
-    `).map((row) => row.id);
-    if (championIds.length < 25) throw new Error("Draft integration tests require the Riot champion registry");
+      insert into riot_static.champions (id, first_seen_at, last_seen_at)
+      select ${testChampionBaseId} + generated.sequence_value, now(), now()
+      from generate_series(0, 24) as generated(sequence_value)
+      returning id
+    `).map((row) => row.id).sort((left, right) => left - right);
     const esportsTeams = await adminDatabase<{ id: string }[]>`
       insert into esports_reference.teams (
         provider, external_team_id, slug, name, catalog_region, source_content_sha256
@@ -88,12 +92,16 @@ integrationDescribe("draft session API PostgreSQL integration", () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await (app as typeof app | undefined)?.close();
     await adminDatabase`delete from app.organizations where id in (${organizationAId}, ${organizationBId})`;
     await adminDatabase`delete from esports_reference.roster_memberships where team_id = ${esportsTeamId}`;
     await adminDatabase`delete from esports_reference.players where id = ${esportsPlayerId}`;
     await adminDatabase`delete from esports_reference.teams where id = ${esportsTeamId}`;
     await adminDatabase`delete from esports_reference.sync_runs where id = ${esportsSyncRunId}`;
+    await adminDatabase`
+      delete from riot_static.champions
+      where id between ${testChampionBaseId} and ${testChampionBaseId + 24}
+    `;
     await Promise.all([runtimeDatabase.end({ timeout: 5 }), adminDatabase.end({ timeout: 5 })]);
   });
 

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -34,8 +34,11 @@ integrationDescribe("agent reports PostgreSQL integration", () => {
       insert into app.organization_memberships (organization_id, user_subject, role)
       values (${organizationId}, ${subject}, 'analyst')
     `;
-    const champions = await adminDatabase<{ id: number }[]>`select id from riot_static.champions order by id limit 1`;
-    championId = champions[0]!.id;
+    championId = randomInt(1_800_000_000, 1_850_000_000);
+    await adminDatabase`
+      insert into riot_static.champions (id, first_seen_at, last_seen_at)
+      values (${championId}, now(), now())
+    `;
     const runHash = randomUUID().replaceAll("-", "").repeat(2);
     const runs = await adminDatabase<{ id: string }[]>`
       insert into lol_analytics.baseline_runs (
@@ -64,10 +67,11 @@ integrationDescribe("agent reports PostgreSQL integration", () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await (app as typeof app | undefined)?.close();
     await adminDatabase`delete from app.agent_runs where organization_id = ${organizationId}`;
     await adminDatabase`delete from app.organizations where id = ${organizationId}`;
     await adminDatabase`delete from lol_analytics.baseline_runs where id = ${baselineRunId}`;
+    await adminDatabase`delete from riot_static.champions where id = ${championId}`;
     await Promise.all([runtimeDatabase.end({ timeout: 5 }), adminDatabase.end({ timeout: 5 })]);
   });
 
