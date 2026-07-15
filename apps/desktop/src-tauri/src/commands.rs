@@ -41,17 +41,7 @@ pub fn sync_overlay(
     let window = overlay_window(&app)?;
     if active && state.overlay_enabled.load(Ordering::Relaxed) {
         state.overlay_preview_open.store(false, Ordering::Relaxed);
-        fit_overlay_window(&window)?;
-        window
-            .set_ignore_cursor_events(true)
-            .map_err(|error| format!("ARAM overlay click-through state failed: {error}"))?;
-        window
-            .set_skip_taskbar(true)
-            .map_err(|error| format!("ARAM overlay taskbar state failed: {error}"))?;
-        set_overlay_mode(&window, "live")?;
-        window
-            .show()
-            .map_err(|error| format!("ARAM overlay could not be shown: {error}"))
+        show_live_overlay(&window).map(|_| ())
     } else if state.overlay_preview_open.load(Ordering::Relaxed) {
         Ok(())
     } else {
@@ -64,7 +54,13 @@ pub fn sync_overlay(
 
 #[tauri::command]
 pub fn fit_overlay_to_game(app: AppHandle) -> Result<Option<GameWindowBounds>, String> {
-    fit_overlay_window(&overlay_window(&app)?)
+    let window = overlay_window(&app)?;
+    let bounds = fit_overlay_window(&window)?;
+    window
+        .set_always_on_top(true)
+        .map_err(|error| format!("ARAM overlay topmost state failed: {error}"))?;
+    game_window::pin_overlay_topmost(&window)?;
+    Ok(bounds)
 }
 
 fn fit_overlay_window(window: &WebviewWindow) -> Result<Option<GameWindowBounds>, String> {
@@ -87,6 +83,28 @@ fn fit_overlay_window(window: &WebviewWindow) -> Result<Option<GameWindowBounds>
     Ok(Some(bounds))
 }
 
+fn show_live_overlay(window: &WebviewWindow) -> Result<Option<GameWindowBounds>, String> {
+    let bounds = fit_overlay_window(window)?;
+    window
+        .set_always_on_top(true)
+        .map_err(|error| format!("ARAM overlay topmost state failed: {error}"))?;
+    window
+        .set_focusable(false)
+        .map_err(|error| format!("ARAM overlay focus state failed: {error}"))?;
+    window
+        .set_ignore_cursor_events(true)
+        .map_err(|error| format!("ARAM overlay click-through state failed: {error}"))?;
+    window
+        .set_skip_taskbar(true)
+        .map_err(|error| format!("ARAM overlay taskbar state failed: {error}"))?;
+    set_overlay_mode(window, "live")?;
+    window
+        .show()
+        .map_err(|error| format!("ARAM overlay could not be shown: {error}"))?;
+    game_window::pin_overlay_topmost(window)?;
+    Ok(bounds)
+}
+
 pub fn handle_overlay_shortcut(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.overlay_preview_open.load(Ordering::Relaxed) {
@@ -100,11 +118,7 @@ pub fn handle_overlay_shortcut(app: &AppHandle) {
         return;
     };
     if enabled && state.game_active.load(Ordering::Relaxed) {
-        let _ = fit_overlay_window(&window);
-        let _ = window.set_ignore_cursor_events(true);
-        let _ = window.set_skip_taskbar(true);
-        let _ = set_overlay_mode(&window, "live");
-        let _ = window.show();
+        let _ = show_live_overlay(&window);
     } else {
         let _ = set_overlay_mode(&window, "hidden");
         let _ = window.hide();
@@ -137,14 +151,7 @@ pub fn set_overlay_enabled(
         .set_overlay_enabled(enabled)?;
     let window = overlay_window(&app)?;
     if enabled && state.game_active.load(Ordering::Relaxed) {
-        fit_overlay_window(&window)?;
-        window
-            .set_ignore_cursor_events(true)
-            .map_err(|error| format!("ARAM overlay click-through state failed: {error}"))?;
-        set_overlay_mode(&window, "live")?;
-        window
-            .show()
-            .map_err(|error| format!("ARAM overlay could not be shown: {error}"))?;
+        show_live_overlay(&window)?;
     } else if !state.overlay_preview_open.load(Ordering::Relaxed) {
         set_overlay_mode(&window, "hidden")?;
         window
@@ -263,6 +270,12 @@ pub fn preview_overlay(app: AppHandle, state: State<'_, AppState>) -> Result<(),
         .set_ignore_cursor_events(false)
         .map_err(|error| format!("ARAM preview cursor state failed: {error}"))?;
     window
+        .set_focusable(true)
+        .map_err(|error| format!("ARAM preview focus state failed: {error}"))?;
+    window
+        .set_always_on_top(true)
+        .map_err(|error| format!("ARAM preview topmost state failed: {error}"))?;
+    window
         .set_fullscreen(true)
         .map_err(|error| format!("ARAM preview fullscreen state failed: {error}"))?;
     window
@@ -272,6 +285,7 @@ pub fn preview_overlay(app: AppHandle, state: State<'_, AppState>) -> Result<(),
     window
         .show()
         .map_err(|error| format!("ARAM preview could not be shown: {error}"))?;
+    game_window::pin_overlay_topmost(&window)?;
     window
         .set_focus()
         .map_err(|error| format!("ARAM preview could not be focused: {error}"))
@@ -288,6 +302,9 @@ pub fn hide_overlay_preview(app: AppHandle, state: State<'_, AppState>) -> Resul
     window
         .hide()
         .map_err(|error| format!("ARAM preview could not be hidden: {error}"))?;
+    window
+        .set_focusable(false)
+        .map_err(|error| format!("ARAM preview focus state failed: {error}"))?;
     window
         .set_fullscreen(false)
         .map_err(|error| format!("ARAM preview fullscreen state failed: {error}"))

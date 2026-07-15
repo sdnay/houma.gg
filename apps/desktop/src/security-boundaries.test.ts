@@ -58,6 +58,8 @@ describe("desktop native security boundaries", () => {
     expect(gameWindow).toContain("GetClientRect");
     expect(gameWindow).toContain("ClientToScreen");
     expect(gameWindow).toContain("RiotWindowClass");
+    expect(gameWindow).toContain("SetWindowPos");
+    expect(gameWindow).toContain("HWND_TOPMOST");
     expect(gameWindow).not.toMatch(/OpenProcess|ReadProcessMemory|WriteProcessMemory|VirtualAllocEx/);
     expect(gameWindow).not.toMatch(/SendInput|mouse_event|keybd_event|SetWindowsHookEx/);
   });

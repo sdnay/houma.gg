@@ -18,6 +18,7 @@ mod platform {
         Graphics::Gdi::ClientToScreen,
         UI::WindowsAndMessaging::{
             EnumWindows, GetClassNameW, GetClientRect, GetWindowTextW, IsWindowVisible,
+            SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
         },
     };
 
@@ -35,6 +36,30 @@ mod platform {
             EnumWindows(Some(visit_window), search_ptr as LPARAM);
         }
         search.bounds
+    }
+
+    pub fn pin_overlay_topmost(window: &tauri::WebviewWindow) -> Result<(), String> {
+        let raw_window = window
+            .hwnd()
+            .map_err(|error| format!("ARAM overlay native handle failed: {error}"))?;
+        let result = unsafe {
+            SetWindowPos(
+                raw_window.0 as HWND,
+                HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
+        };
+        if result == 0 {
+            return Err(format!(
+                "ARAM overlay topmost pin failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        Ok(())
     }
 
     unsafe extern "system" fn visit_window(window: HWND, context: LPARAM) -> BOOL {
@@ -133,9 +158,14 @@ mod platform {
 }
 
 #[cfg(windows)]
-pub use platform::league_game_window_bounds;
+pub use platform::{league_game_window_bounds, pin_overlay_topmost};
 
 #[cfg(not(windows))]
 pub fn league_game_window_bounds() -> Option<GameWindowBounds> {
     None
+}
+
+#[cfg(not(windows))]
+pub fn pin_overlay_topmost(_window: &tauri::WebviewWindow) -> Result<(), String> {
+    Ok(())
 }

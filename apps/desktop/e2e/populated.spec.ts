@@ -76,7 +76,7 @@ const live = {
 
 const strategy = {
   state: "available", championName: "Seraphine", preferredStyle: "adaptive", phase: "milieu", confidence: 0.78,
-  algorithmVersion: "houma-live-context-v1", caveats: ["Choix contextuels en lecture seule."],
+  algorithmVersion: "houma-live-context-v2", caveats: ["Choix contextuels en lecture seule."],
   skill: { state: "available", slot: "W", displayName: "Surround Sound", currentRank: 2, nextRank: 3, availableNow: true, alternativeSlot: "E", sequence: ["W", "E", "W", "R"], reason: "Priorite protection et controle.", confidence: 0.82, algorithmVersion: "houma-skill-context-v1" },
   options: [
     { style: "burn", title: "Brulure et pression", score: 92, reason: "Deux frontlines et du sustain adverses sont visibles.", itemCandidates: [{ id: 3165, name: "Morellonomicon", reason: "Reduit les soins adverses." }, { id: 3135, name: "Baton du vide", reason: "Repond a la resistance magique." }, { id: 3118, name: "Malignance", reason: "Pression par les ultimes." }], synergies: ["Profite du controle allie."], answers: ["2 frontlines adverses detectees."], reconsiderWhen: "Reconsidere si les cibles fragiles deviennent prioritaires." },
@@ -190,6 +190,25 @@ test("populated overlay preview shows adaptive paths and augment affinity", asyn
   await expect(page.locator(".hud-card-tier")).toHaveCount(3);
   await expect(page.locator(".hud-skill")).toContainText("W / Z");
   await expect(page.locator(".hud-scale-stage")).toHaveAttribute("data-hud-scale", "1.0000");
+  await page.getByTitle("Configurer les modules").click();
+  const teamsToggle = page.getByRole("checkbox", { name: "Compositions" });
+  await teamsToggle.uncheck();
+  await expect(page.locator(".hud-module--teams")).toHaveCount(0);
+  await teamsToggle.check();
+  await expect(page.locator(".hud-module--teams")).toBeVisible();
+  const buildBefore = await page.locator(".hud-module--build").boundingBox();
+  const buildHandle = await page.getByTitle("Deplacer Plans et objets").boundingBox();
+  if (!buildBefore || !buildHandle) throw new Error("Build module drag handle is unavailable");
+  await page.mouse.move(buildHandle.x + buildHandle.width / 2, buildHandle.y + buildHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(buildHandle.x + buildHandle.width / 2 + 90, buildHandle.y + buildHandle.height / 2 - 60, { steps: 6 });
+  await page.mouse.up();
+  const buildAfter = await page.locator(".hud-module--build").boundingBox();
+  expect(buildAfter?.x).toBeGreaterThan(buildBefore.x + 80);
+  expect(buildAfter?.y).toBeLessThan(buildBefore.y - 50);
+  await expect.poll(async () => page.evaluate(() => window.localStorage.getItem("houma.overlay-layout.v1"))).not.toBeNull();
+  await page.getByRole("button", { name: "Reinitialiser" }).click();
+  await page.getByTitle("Configurer les modules").click();
   const fullHdCenters = await page.locator(".hud-card-tier").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().x + node.getBoundingClientRect().width / 2)));
   expect(fullHdCenters).toEqual([610, 960, 1310]);
 

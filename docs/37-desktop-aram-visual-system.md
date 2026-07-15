@@ -43,13 +43,14 @@ L'overlay reste externe, transparent, toujours au-dessus et click-through en par
 - trois plans contextuels sur le bord inferieur gauche ;
 - centre, minimap et commandes du jeu laisses libres.
 
-Rust cale la WebView sur le rectangle client de la fenetre League. Une scene logique
-1920x1080 est ensuite mise a l'echelle avec la plus petite dimension disponible. Les panneaux
-de bord suivent les limites effectives ; les trois badges sous les cartes restent centres a
-`50% - 350`, `50%` et `50% + 350` pixels logiques. Le placement reste donc stable en 720p,
-1080p, 1440p, 16:10 et ultrawide sans lire la memoire du jeu.
+Rust cale la WebView sur le rectangle client de la fenetre League et reaffirme son z-order
+`HWND_TOPMOST` apres chaque recalage. Une scene logique 1920x1080 est ensuite mise a l'echelle
+avec la plus petite dimension disponible. Chaque module conserve une position locale bornee
+aux dimensions effectives et peut etre masque ou deplace dans l'apercu. Les trois badges
+historiques sous les cartes forment un module unique de 910 pixels logiques. Le placement reste
+stable en 720p, 1080p, 1440p, 16:10 et ultrawide sans lire la memoire du jeu.
 
-L'apercu hors partie est interactif seulement pour reduire ou fermer la fenetre. Le mode live ne capture ni focus ni curseur.
+L'apercu hors partie est interactif pour reduire/fermer la fenetre et configurer les modules. Le mode live ne capture ni focus ni curseur. Les trois choix d'augment courants ne sont pas rendus, car le contrat Riot autorise ne les expose pas.
 
 ## Concepts Generes
 
@@ -68,4 +69,5 @@ La QA Playwright couvre :
 - affichage d'une affinite champion `OP/S/A/B/C/D` ;
 - trois plans live et changement d'intention ;
 - overlay peuple et overlay vide sans fabrication ;
+- persistance, masquage, reinitialisation et bornage des modules ;
 - absence d'overflow horizontal et erreurs console.

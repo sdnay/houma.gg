@@ -85,7 +85,7 @@ Contexte:
 L'utilisateur veut adapter Seraphine entre support, burst et brulure sans risque Vanguard et sans surcharge CPU. Les politiques Riot distinguent l'aide a la decision de l'application qui supprime la decision du joueur.
 
 Consequences:
-Le moteur `houma-live-context-v1` tourne uniquement sur changement de signature utile, ne recoit aucune identite joueur et conserve une intention par champion. Les augments utilisent `affinite-kit-v1`, pas des win rates interdits ou non sources.
+Le moteur initial `houma-live-context-v1` tourne uniquement sur changement de signature utile, ne recoit aucune identite joueur et conserve une intention par champion. Les augments utilisent `affinite-kit-v1`, pas des win rates interdits ou non sources. Cette version est ensuite remplacee par `houma-live-context-v2`.
 
 Statut:
 Accepte.
@@ -113,7 +113,21 @@ Contexte:
 L'utilisateur veut retrouver ses parties, statistiques et notes sans configuration manuelle. La cle Riot ne peut pas etre distribuee dans le binaire, tandis que le client local connait deja le compte actif.
 
 Consequences:
-Le PUUID reste exclusivement dans Rust le temps d'identifier le participant local et n'entre ni dans le webview ni dans le cache. Les partenaires recurrents sont relies par une empreinte SHA-256 salee propre a l'installation ; leurs noms restent ephemeres. Le score n'est ni le grade de maitrise Riot, ni un MMR, ni une prediction de victoire. Le design utilise des assets Data Dragon et des reperes cyan/or, mais reste distinct du client officiel. L'identifiant Tauri historique `com.draftlab.aram` est temporairement conserve pour ne pas perdre le cache utilisateur lors du changement de marque.
+Le PUUID reste exclusivement dans Rust le temps d'identifier le participant local et n'entre ni dans le webview ni dans le cache. Les partenaires recurrents sont relies par une empreinte SHA-256 salee propre a l'installation ; leurs noms restent ephemeres. Le score n'est ni le grade de maitrise Riot, ni un MMR, ni une prediction de victoire. Le design utilise des assets Data Dragon et des reperes cyan/or, mais reste distinct du client officiel. L'identifiant Tauri produit est `gg.houma.aram`; une migration locale non destructive reprend une fois le cache de l'ancien dossier, sans conserver cette ancienne identite dans la distribution.
+
+Statut:
+Accepte.
+
+### 2026-07-15 - Overlay topmost, modules persistants et contexte live v2
+
+Decision:
+La fenetre overlay est repassee explicitement en `HWND_TOPMOST` apres chaque affichage et recalage sur `RiotWindowClass`. Les modules possedent une position et un etat visible persistants, modifiables uniquement dans l'apercu interactif. Le moteur `houma-live-context-v2` reevalue les plans lors des changements de minute, or, vie, KDA, niveau, composition ou inventaire.
+
+Contexte:
+Le drapeau Tauri `alwaysOnTop` ne garantit pas seul le z-order apres la creation de la fenetre League. Les besoins d'items changent aussi avant les trois grandes phases initiales. Les choix d'augment proposes et les rerolls ne figurent pas dans le contrat public Live Client Data.
+
+Consequences:
+Le mode jeu reste sans focus et click-through. Aucun hook, injection, OCR, acces memoire ou input n'est ajoute. Le plein ecran exclusif reste non supporte; League doit utiliser fenetre ou fenetre sans bordure. Les tiers de cartes historiques ne sont jamais presentes comme les choix live courants et aucun rafraichissement de reroll n'est simule sans source Riot autorisee.
 
 Statut:
 Accepte.

@@ -80,9 +80,16 @@ struct LiveContext {
     enemy_healing: bool,
     enemy_magic_resist: bool,
     enemy_armor: bool,
+    enemy_magic_threats: usize,
+    enemy_physical_threats: usize,
     ally_carries: usize,
     ally_frontlines: usize,
     ally_supports: usize,
+    team_kill_delta: i64,
+    minute: i64,
+    low_health: bool,
+    available_gold: i64,
+    owned_item_count: usize,
 }
 
 struct ScoredStyle {
@@ -327,11 +334,11 @@ pub fn recommend_live_strategy(
         confidence: if observed_players >= 10 { 0.78 } else if observed_players >= 6 { 0.66 } else { 0.52 },
         options,
         skill,
-        algorithm_version: "houma-live-context-v1",
+        algorithm_version: "houma-live-context-v2",
         caveats: vec![
             "Choix contextuels fondes uniquement sur les informations visibles de la partie locale.".to_string(),
             "Les objets sont des candidats, pas un ordre d'achat ni une action automatisee.".to_string(),
-            "Reevaluation lors d'un changement de composition, d'inventaire ou de phase.".to_string(),
+            "Reevaluation a chaque minute et lors d'un changement d'or, de vie, de KDA, de niveau ou d'inventaire.".to_string(),
         ],
     }
 }
@@ -576,6 +583,13 @@ fn score_style(
             if context.ally_supports == 0 {
                 score += 7;
             }
+            if context.team_kill_delta <= -6 {
+                score += 6;
+                reasons.push(
+                    "L'equipe est derriere en eliminations visibles; l'utilite gagne en valeur."
+                        .to_string(),
+                );
+            }
         }
         "burst" => {
             if has_tag("Mage") || has_tag("Assassin") {
@@ -589,6 +603,10 @@ fn score_style(
             if context.enemy_magic_resist {
                 score -= 8;
             }
+            if context.team_kill_delta >= 6 && context.enemy_tanks <= 1 {
+                score += 6;
+                reasons.push("L'avance visible ouvre davantage de fenetres courtes.".to_string());
+            }
         }
         "burn" => {
             if has_tag("Mage") {
@@ -601,6 +619,10 @@ fn score_style(
             }
             if context.enemy_healing {
                 score += 7;
+            }
+            if context.minute >= 15 {
+                score += 6;
+                reasons.push("Les combats tardifs favorisent une pression prolongee.".to_string());
             }
         }
         "carry" => {
@@ -618,6 +640,9 @@ fn score_style(
             if context.enemy_armor {
                 score -= 5;
             }
+            if context.team_kill_delta >= 5 {
+                score += 5;
+            }
         }
         "frontline" => {
             if has_tag("Tank") || has_tag("Fighter") {
@@ -627,6 +652,11 @@ fn score_style(
             if context.ally_frontlines == 0 {
                 score += 15;
                 reasons.push("Aucune autre premiere ligne alliee n'est detectee.".to_string());
+            }
+            if context.team_kill_delta <= -6 {
+                score += 8;
+                reasons
+                    .push("Le retard visible augmente le besoin d'espace et de temps.".to_string());
             }
         }
         _ => {}
@@ -668,6 +698,15 @@ fn build_path(style: ScoredStyle, context: LiveContext, owned: &[i64]) -> Strate
     }
     if context.enemy_armor && style.style == "carry" {
         move_to_front(&mut prioritized, 3036);
+    }
+    if style.style == "frontline" && context.enemy_magic_threats > context.enemy_physical_threats {
+        move_to_front(&mut prioritized, 3065);
+    }
+    if style.style == "frontline" && context.enemy_physical_threats > context.enemy_magic_threats {
+        move_to_front(&mut prioritized, 3075);
+    }
+    if style.style == "support" && context.ally_carries >= 2 {
+        move_to_front(&mut prioritized, 3504);
     }
     let item_candidates = prioritized
         .into_iter()
@@ -712,6 +751,15 @@ fn build_path(style: ScoredStyle, context: LiveContext, owned: &[i64]) -> Strate
     if context.enemy_armor {
         answers.push("Armure adverse visible.".to_string());
     }
+    if context.team_kill_delta.abs() >= 6 {
+        answers.push(format!(
+            "Ecart visible de {} elimination(s) pour ton equipe.",
+            context.team_kill_delta
+        ));
+    }
+    if context.low_health {
+        answers.push("Vie actuelle basse; reevaluation au prochain retour en combat.".to_string());
+    }
     if answers.is_empty() {
         answers.push("Aucune menace d'objet dominante detectee.".to_string());
     }
@@ -723,15 +771,20 @@ fn build_path(style: ScoredStyle, context: LiveContext, owned: &[i64]) -> Strate
         item_candidates,
         synergies,
         answers,
-        reconsider_when: match style.style {
-            "support" => "Reconsidere si les carries allies ne peuvent plus avancer.",
-            "burst" => "Reconsidere si les ennemis empilent PV ou resistance magique.",
-            "burn" => "Reconsidere si les cibles fragiles deviennent la priorite.",
-            "carry" => "Reconsidere si ton equipe ne peut pas te proteger.",
-            "frontline" => "Reconsidere si une autre frontline prend deja ce role.",
-            _ => "Reconsidere au prochain changement d'inventaire.",
-        }
-        .to_string(),
+        reconsider_when: format!(
+            "{} Contexte: minute {}, {} PO visibles, {} objet(s) finalise(s).",
+            match style.style {
+                "support" => "Reconsidere si les carries allies ne peuvent plus avancer.",
+                "burst" => "Reconsidere si les ennemis empilent PV ou resistance magique.",
+                "burn" => "Reconsidere si les cibles fragiles deviennent la priorite.",
+                "carry" => "Reconsidere si ton equipe ne peut pas te proteger.",
+                "frontline" => "Reconsidere si une autre frontline prend deja ce role.",
+                _ => "Reconsidere au prochain changement d'inventaire.",
+            },
+            context.minute,
+            context.available_gold,
+            context.owned_item_count
+        ),
     }
 }
 
@@ -741,9 +794,16 @@ fn live_context(snapshot: &LiveAramSnapshot) -> LiveContext {
         enemy_healing: false,
         enemy_magic_resist: false,
         enemy_armor: false,
+        enemy_magic_threats: 0,
+        enemy_physical_threats: 0,
         ally_carries: 0,
         ally_frontlines: 0,
         ally_supports: 0,
+        team_kill_delta: 0,
+        minute: (snapshot.game_time_seconds / 60.0).floor().max(0.0) as i64,
+        low_health: snapshot.health_percent <= 0.35,
+        available_gold: snapshot.current_gold.floor().max(0.0) as i64,
+        owned_item_count: snapshot.items.len(),
     };
     for player in &snapshot.participants {
         let tags = champion_by_name(&player.champion_name)
@@ -755,8 +815,16 @@ fn live_context(snapshot: &LiveAramSnapshot) -> LiveContext {
             context.ally_frontlines += usize::from(has_tag("Tank") || has_tag("Fighter"));
             context.ally_supports += usize::from(has_tag("Support"));
         }
+        if player.is_ally {
+            context.team_kill_delta += player.kills;
+        } else {
+            context.team_kill_delta -= player.kills;
+        }
         if !player.is_ally {
             context.enemy_tanks += usize::from(has_tag("Tank") || has_tag("Fighter"));
+            context.enemy_magic_threats += usize::from(has_tag("Mage") || has_tag("Support"));
+            context.enemy_physical_threats +=
+                usize::from(has_tag("Marksman") || has_tag("Assassin") || has_tag("Fighter"));
             context.enemy_healing |= player
                 .item_ids
                 .iter()
@@ -770,6 +838,9 @@ fn live_context(snapshot: &LiveAramSnapshot) -> LiveContext {
                 .iter()
                 .any(|id| [3075, 3143, 3110, 2502].contains(id));
         }
+    }
+    if !snapshot.participants.iter().any(|player| player.is_local) {
+        context.team_kill_delta += snapshot.kills;
     }
     context
 }
@@ -785,6 +856,12 @@ fn strategy_item(id: i64, style: &str, context: LiveContext) -> Option<StrategyI
         6653 if context.enemy_tanks >= 2 => "Pression prolongee contre plusieurs cibles robustes.",
         3036 if context.enemy_armor => "Repond a l'armure deja visible.",
         3504 | 6616 | 6617 => "Amplifie la valeur apportee aux carries allies.",
+        3065 if context.enemy_magic_threats > context.enemy_physical_threats => {
+            "Candidat defensif face a plusieurs menaces magiques visibles."
+        }
+        3075 if context.enemy_physical_threats > context.enemy_magic_threats => {
+            "Candidat defensif face a plusieurs menaces physiques visibles."
+        }
         3065 | 2504 | 3110 => "Renforce la tenue face aux menaces observees.",
         _ if style == "burst" => "Candidat pour concentrer les degats sur une fenetre courte.",
         _ if style == "burn" => "Candidat pour maintenir la pression dans les combats longs.",
@@ -889,7 +966,7 @@ mod tests {
 
     #[test]
     fn live_strategy_returns_multiple_choices_without_player_identities() {
-        let snapshot = LiveAramSnapshot {
+        let mut snapshot = LiveAramSnapshot {
             session_key: "local".to_string(),
             observed_at: "2026-07-14T12:00:00Z".to_string(),
             game_time_seconds: 720.0,
@@ -937,16 +1014,32 @@ mod tests {
                 kills: 2,
                 deaths: 5,
                 assists: 7,
-                item_ids: vec![3065],
+                item_ids: Vec::new(),
             }],
         };
         let recommendation = recommend_live_strategy(&snapshot, "support");
+        assert_eq!(recommendation.algorithm_version, "houma-live-context-v2");
         assert_eq!(recommendation.options.len(), 3);
         assert!(recommendation
             .options
             .iter()
             .any(|option| option.style == "support"));
         assert!(recommendation.skill.is_some());
+
+        snapshot.game_time_seconds = 780.0;
+        snapshot.current_gold = 1_800.0;
+        snapshot.participants[0].item_ids = vec![3065];
+        let updated = recommend_live_strategy(&snapshot, "support");
+        let burn = updated
+            .options
+            .iter()
+            .find(|option| option.style == "burn")
+            .expect("burn remains a candidate for Seraphine");
+        assert_eq!(burn.item_candidates.first().map(|item| item.id), Some(3135));
+        assert!(burn
+            .answers
+            .iter()
+            .any(|answer| answer.contains("Resistance magique")));
     }
 
     #[test]

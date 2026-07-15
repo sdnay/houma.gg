@@ -63,6 +63,7 @@ import {
   syncOverlay,
 } from "./bridge";
 import { loadChampionCatalog, type ChampionReference } from "./championCatalog";
+import { liveStrategySignature } from "./liveStrategySignature";
 import type {
   AramAugment,
   AramPlaystyle,
@@ -568,4 +569,3 @@ function dataDragonName(name: string) { const aliases: Readonly<Record<string, s
 function styleLabel(style: string) { const labels: Readonly<Record<string, string>> = { support: "SUPPORT", burst: "BURST", burn: "BRULURE", carry: "CARRY", frontline: "FRONTLINE" }; return labels[style] ?? style.toUpperCase(); }
 function effectiveAugmentTier(augment: AramAugment) { return augment.affinity?.tier ?? "N/E"; }
 function skillKeyLabel(slot: string) { return slot === "W" ? "W / Z" : slot; }
-function liveStrategySignature(snapshot: LiveAramSnapshot) { const phase = snapshot.gameTimeSeconds < 360 ? 0 : snapshot.gameTimeSeconds < 900 ? 1 : 2; return JSON.stringify([snapshot.championName, snapshot.level, phase, snapshot.abilities.map((ability) => [ability.slot, ability.rank]), snapshot.participants.map((participant) => [participant.championName, participant.isAlly, [...participant.itemIds].sort((left, right) => left - right)]), snapshot.items.map((item) => item.id).sort((left, right) => left - right)]); }

@@ -25,7 +25,8 @@
 - statistiques de combat allowlistees : types de degats, degats subis, mitigation, soins, controle, objectifs, economie, multi-kills et vision ;
 - score descriptif `houma-aram-impact-v5` adapte a l'archetype observe, avec issue de partie bornee, et rang d'impact dans la partie ;
 - augments Riot locaux avec icone officielle et affinite de kit `OP/S/A/B/C/D` propre au champion ;
-- moteur `houma-live-context-v1` proposant trois plans de jeu contextuels a partir de la composition, des objets visibles, de la phase et de l'intention du joueur ;
+- moteur `houma-live-context-v2` proposant trois plans contextuels a partir du temps, de l'or, de la vie, du KDA, de la composition, des objets visibles et de l'intention du joueur ;
+- modules overlay deplacables, activables et reinitialisables dans l'apercu, avec disposition locale versionnee ;
 - intention de jeu persistante par champion : adaptatif, support, burst, brulure, carry ou frontline ;
 - logo Houma.gg original utilise par la navigation, la fenetre Windows et les bundles installables ;
 
@@ -61,9 +62,9 @@ Une reponse LCU valide mais vide ne remplace jamais un profil deja synchronise p
 
 Le premier chargement du profil attend une reponse effective du bridge natif. Si l'injection Tauri n'est pas encore disponible au premier rendu React, le cycle local suivant retente automatiquement au lieu de figer un profil vide.
 
-L'overlay est une deuxieme WebView Tauri sans decoration, transparente et prechargee invisible pour garantir la resolution des assets embarques sous Windows. Elle ne poll aucune donnee tant que son mode vaut `hidden`. En partie, Rust enumere les fenetres visibles, reconnait uniquement `RiotWindowClass` avec un titre League, lit son rectangle client et y place la WebView. React utilise une scene logique 1920x1080 redimensionnee selon la resolution effective. L'overlay reste click-through, ne prend pas le focus et ne cree pas d'icone de barre des taches. Si la geometrie League est indisponible, le plein ecran du moniteur est un fallback degrade. L'apercu demande depuis la fenetre principale est focusse, apparait dans la barre des taches et utilise exclusivement la derniere partie assainie du cache. Il est marque `MODE APERCU` et n'invente aucune game en l'absence d'historique. Fermer l'apercu masque la WebView au lieu de la detruire. Le binaire Release utilise le sous-systeme Windows et n'ouvre pas de console.
+L'overlay est une deuxieme WebView Tauri sans decoration, transparente et prechargee invisible pour garantir la resolution des assets embarques sous Windows. Elle ne poll aucune donnee tant que son mode vaut `hidden`. En partie, Rust enumere les fenetres visibles, reconnait uniquement `RiotWindowClass` avec un titre League, lit son rectangle client et y place la WebView. Apres chaque affichage ou recalage, `SetWindowPos` reaffirme `HWND_TOPMOST` sans activer la fenetre. React utilise une scene logique 1920x1080 redimensionnee selon la resolution effective. L'overlay reste click-through, ne prend pas le focus et ne cree pas d'icone de barre des taches. Si la geometrie League est indisponible, le plein ecran du moniteur est un fallback degrade. L'apercu demande depuis la fenetre principale est focusse, apparait dans la barre des taches et utilise exclusivement la derniere partie assainie du cache. Il est marque `MODE APERCU` et n'invente aucune game en l'absence d'historique. Son editeur permet de deplacer, masquer ou reinitialiser chaque module; la disposition schema 1 reste locale. Fermer l'apercu masque la WebView au lieu de la detruire. Le binaire Release utilise le sous-systeme Windows et n'ouvre pas de console.
 
-L'overlay n'injecte aucun code dans League, n'ouvre pas son processus et n'utilise aucun hook graphique. League doit donc etre en mode fenetre ou fenetre sans bordure ; un plein ecran exclusif peut masquer les fenetres externes.
+L'overlay n'injecte aucun code dans League, n'ouvre pas son processus et n'utilise aucun hook graphique. League doit donc etre en mode fenetre ou fenetre sans bordure. Le plein ecran exclusif contourne la composition normale des fenetres Windows et ne peut pas etre supporte proprement sans techniques interdites par les boundaries Vanguard du projet.
 
 ## Cache Et Recommandation
 
@@ -94,9 +95,11 @@ Les portraits, objets, sorts et runes utilisent les assets Data Dragon officiels
 
 Les noms, raretes et icones viennent du catalogue Riot local `/lol-game-data/assets/v1/cherry-augments.json`. Les descriptions mecaniques manquantes dans ce contrat utilisent un snapshot CommunityDragon date et hashe dans `apps/desktop/src-tauri/resources/manifest.json`. Ce fallback ne fournit jamais de performance, pick rate ou win rate. Une variante sans description detaillee recoit une evaluation provisoire generaliste, a faible confiance et explicitement marquee comme telle ; elle n'est jamais presentee comme une preuve meta.
 
+Le contrat public Live Client Data ne transmet pas les trois augments actuellement proposes ni l'evenement de reroll. Houma.gg ne peut donc pas actualiser automatiquement ces trois choix sans OCR, hook ou lecture memoire, tous exclus. L'overlay live ne montre pas une ancienne selection comme si elle etait courante; l'apercu affiche uniquement des augments historiques explicitement marques `observes`.
+
 ### Plans Live Contextuels
 
-`houma-live-context-v1` consomme uniquement l'allowlist Live Client deja visible : champions, equipes, niveaux, KDA, objets et phase. Il detecte notamment le besoin de frontline, les carries allies, les tanks adverses et les resistances/sustain visibles dans les inventaires. Il produit trois plans avec :
+`houma-live-context-v2` consomme uniquement l'allowlist Live Client deja visible : champions, equipes, temps, niveaux, or, vie, KDA et objets. Il detecte notamment le besoin de frontline, les carries allies, les tanks adverses, l'ecart d'eliminations et les resistances/sustain visibles dans les inventaires. Il produit trois plans avec :
 
 - score de compatibilite ;
 - raison et synergie d'equipe ;
@@ -104,7 +107,7 @@ Les noms, raretes et icones viennent du catalogue Riot local `/lol-game-data/ass
 - menace a laquelle le plan repond ;
 - condition explicite de reconsideration.
 
-Les calculs ne tournent que lorsque la signature utile change : champion, phase, composition ou inventaire. Aucun nom joueur n'entre dans le moteur. Aucun clic, achat, rune ou input n'est automatise. Les objets restent des candidats et non un ordre d'achat impose.
+Les calculs ne tournent que lorsque la signature utile change : champion, minute, palier d'or, vie, KDA, niveau, composition ou inventaire. Aucun nom joueur n'entre dans le moteur. Aucun clic, achat, rune ou input n'est automatise. Les objets restent des candidats contextuels et non un ordre d'achat impose.
 
 ## Developpement Windows
 
@@ -141,7 +144,7 @@ pnpm desktop:build:xwin
 - resolution Cargo effectuee et `Cargo.lock` cree ;
 - `cargo-xwin` utilise un sysroot CRT/SDK utilisateur ;
 - `clang-cl` et `llvm-rc` sont installes depuis la distribution LLVM officielle ;
-- 18 tests Rust et la compilation native Windows x86_64 passent ;
+- 19 tests Rust et la compilation native Windows x86_64 passent ;
 - le build Release embarque les assets frontend et fonctionne sans serveur Vite sur le port 1420 ;
 - le build Release ne montre ni terminal ni overlay hors partie tant que l'apercu n'est pas demande ;
 - l'installateur NSIS `1.0.0-beta.1` et sa signature updater sont generes et verifies avec la cle publique compilee ;

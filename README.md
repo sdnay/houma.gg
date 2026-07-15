@@ -149,7 +149,7 @@ La fondation data inclut :
 - administration web des equipes, joueurs, comptes, membres, invitations et audit ;
 - reprise de batch par lease/checkpoint et scheduler de freshness avec alertes dedupliquees ;
 - agents Meta, Scout, Draft et Build avec preuves hashees, prompts versionnes et evaluation contractuelle ;
-- `apps/desktop`, companion Tauri/React ARAM avec overlay natif always-on-top, bridge local read-only, observation automatique, cache SQLite et mode degrade ;
+- `apps/desktop`, companion Tauri/React ARAM avec overlay natif `HWND_TOPMOST`, modules deplacables/masquables, bridge local read-only, observation automatique, cache SQLite et mode degrade ;
 - 51 migrations appliquees, avec registre officiel de 494 versions Data Dragon, catalogue mondial, calendrier pro, registre de comptes source, couverture SoloQ par joueur, attribution au participant local, resolution Riot Account-V1, decouverte Match-V5 bornee, projection automatique des rosters club/adversaires, watchlist de scouting et donnees pro publiques.
 - registre HTTPS des comptes pro explicitement publies, avec attestation, preuve, SHA-256, conflits d'attribution et projection tenant automatique.
 - connecteur Leaguepedia ouvert par defaut, limite aux Riot IDs complets et confirmes ensuite par Riot Account-V1.

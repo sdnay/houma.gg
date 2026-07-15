@@ -231,7 +231,7 @@ export interface LiveStrategyRecommendation {
   readonly confidence: number;
   readonly options: readonly StrategyPath[];
   readonly skill: SkillRecommendation | null;
-  readonly algorithmVersion: "houma-live-context-v1";
+  readonly algorithmVersion: "houma-live-context-v2";
   readonly caveats: readonly string[];
 }
 export interface SkillRecommendation {

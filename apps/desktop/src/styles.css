@@ -428,7 +428,22 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-preview-toolbar button svg { width: 15px; }
 .hud-readonly { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: #7fcaa6; font-size: 9px; }
 .hud-readonly svg { width: 13px; }
-.hud-status { position: absolute; z-index: 12; top: 12px; right: 14px; display: flex; min-width: 160px; min-height: 42px; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(7, 13, 15, .93); border: 1px solid #314247; }
+.hud-layout-editor { position: absolute; z-index: 40; top: 56px; right: 12px; width: 270px; color: #dfe8e5; background: rgba(7, 13, 15, .98); border: 1px solid #566568; box-shadow: 0 12px 32px rgba(0, 0, 0, .42); pointer-events: auto; }
+.hud-layout-editor > header { display: flex; min-height: 38px; align-items: center; justify-content: space-between; padding: 0 9px; border-bottom: 1px solid #344448; }
+.hud-layout-editor > header span, .hud-layout-editor > header button { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 850; }
+.hud-layout-editor > header svg { width: 13px; }
+.hud-layout-editor > header button { color: #dbca98; background: transparent; cursor: pointer; }
+.hud-layout-editor > div { display: grid; }
+.hud-layout-editor label { display: flex; min-height: 34px; align-items: center; justify-content: space-between; padding: 0 10px; border-bottom: 1px solid #263438; font-size: 10px; }
+.hud-layout-editor input { width: 15px; height: 15px; accent-color: var(--cyan); }
+.hud-layout-editor p { padding: 9px 10px; color: #778885; font-size: 8px; line-height: 1.45; }
+.hud-module { position: absolute; z-index: 10; pointer-events: none; }
+.hud-module--status { z-index: 12; }
+.hud-module.is-editable { outline: 1px dashed rgba(103, 221, 208, .38); outline-offset: 3px; pointer-events: auto; }
+.hud-module-handle { position: absolute; z-index: 4; top: -15px; left: 50%; display: grid; width: 34px; height: 18px; place-items: center; color: #c8e7e2; background: #102326; border: 1px solid #4e7776; border-radius: 3px; cursor: move; transform: translateX(-50%); touch-action: none; }
+.hud-module-handle svg { width: 12px; }
+.hud-module > .hud-panel, .hud-module > .hud-team-zone, .hud-module > .hud-card-tier-rail { position: relative; inset: auto; width: 100%; transform: none; }
+.hud-status { display: flex; min-width: 160px; min-height: 42px; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(7, 13, 15, .93); border: 1px solid #314247; }
 .hud-status > svg { width: 16px; color: var(--muted); }
 .hud-status--online > svg { color: var(--cyan); }
 .hud-status--preview > svg { color: var(--gold); }
@@ -440,7 +455,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-error svg { width: 14px; }
 .hud-layout { position: absolute; inset: 0; }
 .hud-panel { color: var(--ink); background: rgba(7, 13, 15, .93); border: 1px solid #3b4c50; box-shadow: 0 5px 16px rgba(0, 0, 0, .24); }
-.hud-champion-zone { position: absolute; top: 16px; left: 16px; width: 292px; padding: 12px; }
+.hud-champion-zone { width: 100%; padding: 12px; }
 .hud-player-line { display: flex; min-width: 0; align-items: center; gap: 9px; }
 .hud-player-line > span:last-child { display: grid; min-width: 0; gap: 2px; }
 .hud-player-line small { overflow: hidden; color: var(--cyan); font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -457,7 +472,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-mvp-crown svg { width: 12px; animation: mvp-pop 2.4s ease-in-out infinite; }
 .hud-champion-zone--mvp::after, .hud-augment-zone--mvp::after { position: absolute; inset: -2px; border: 1px solid var(--gold); pointer-events: none; content: ""; animation: mvp-frame 2.6s ease-in-out infinite; }
 @keyframes mvp-frame { 0%, 100% { opacity: .25; transform: scale(1); } 50% { opacity: .9; transform: scale(1.008); } }
-.hud-team-zone { position: absolute; top: 14px; left: 50%; display: grid; grid-template-columns: minmax(190px, 1fr) 116px minmax(190px, 1fr); width: min(690px, 54vw); min-height: 52px; align-items: center; color: var(--ink); background: rgba(7, 13, 15, .91); border: 1px solid #3b4c50; transform: translateX(-50%); }
+.hud-team-zone { display: grid; grid-template-columns: minmax(190px, 1fr) 116px minmax(190px, 1fr); width: 100%; min-height: 52px; align-items: center; color: var(--ink); background: rgba(7, 13, 15, .91); border: 1px solid #3b4c50; }
 .hud-team-zone > strong { display: grid; place-items: center; align-content: center; height: 100%; color: #d9ece8; border-right: 1px solid #304045; border-left: 1px solid #304045; font-size: 12px; }
 .hud-team-zone > strong small { color: var(--cyan); font-size: 8px; }
 .hud-team { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; }
@@ -465,7 +480,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-team > span { display: flex; min-width: 0; gap: 3px; }
 .hud-team--ally { border-top: 2px solid var(--cyan); }
 .hud-team--enemy { border-top: 2px solid var(--red); }
-.hud-build-zone { position: absolute; bottom: 18px; left: 16px; width: 500px; min-height: 218px; padding: 12px; }
+.hud-build-zone { width: 100%; min-height: 218px; padding: 12px; }
 .hud-build-zone > header, .hud-augment-zone > header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid #344448; }
 .hud-build-zone > header > span, .hud-augment-zone > header > span { display: inline-flex; align-items: center; gap: 6px; color: #e6d39d; font-size: 10px; font-weight: 900; }
 .hud-build-zone > header svg, .hud-augment-zone > header svg { width: 14px; }
@@ -496,7 +511,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-strategy > div { display: flex; gap: 3px; }
 .hud-strategy > em { color: #ead38e; font-size: 10px; font-style: normal; font-weight: 900; }
 .hud-personal-evidence { margin-top: 7px; color: #6f817e; font-size: 8px; }
-.hud-augment-zone { position: absolute; top: 126px; right: 16px; width: 326px; padding: 12px; }
+.hud-augment-zone { width: 100%; padding: 12px; }
 .hud-augment-zone > div { display: grid; gap: 6px; margin-top: 9px; }
 .hud-augment { position: relative; display: grid; grid-template-columns: 20px 42px minmax(0, 1fr) 32px; min-height: 54px; align-items: center; gap: 8px; padding: 5px 7px; background: #11191b; border: 1px solid #3b4c50; }
 .hud-augment--silver { border-left-color: #9aa6a7; }
@@ -512,11 +527,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .hud-augment-tier--s { color: #efadff; border-color: var(--prismatic); box-shadow: 0 0 9px rgba(213, 108, 240, .35); }
 .hud-augment-tier--a { color: #74e9dc; border-color: var(--cyan); }
 .hud-augment-tier--d { color: #ef8b92; border-color: var(--red); }
-.hud-card-tier-rail { position: absolute; z-index: 10; inset: 0; pointer-events: none; }
-.hud-card-tier { position: absolute; top: calc(50% + 164px); display: grid; grid-template-columns: 46px minmax(0, 1fr); width: 210px; min-height: 54px; align-items: center; color: #dfe9e6; background: rgba(7, 13, 15, .95); border: 1px solid #566568; box-shadow: 0 5px 18px rgba(0, 0, 0, .42); transform: translateX(-50%); }
-.hud-card-tier--1 { left: calc(50% - 350px); }
-.hud-card-tier--2 { left: 50%; }
-.hud-card-tier--3 { left: calc(50% + 350px); }
+.hud-card-tier-rail { z-index: 10; display: grid; grid-template-columns: repeat(3, 210px); width: 100%; min-height: 54px; align-items: start; justify-content: space-between; pointer-events: none; }
+.hud-card-tier { display: grid; grid-template-columns: 46px minmax(0, 1fr); width: 210px; min-height: 54px; align-items: center; color: #dfe9e6; background: rgba(7, 13, 15, .95); border: 1px solid #566568; box-shadow: 0 5px 18px rgba(0, 0, 0, .42); }
 .hud-card-tier > strong { display: grid; align-self: stretch; place-items: center; color: #aab8b6; background: #172023; border-right: 1px solid #566568; font-size: 20px; }
 .hud-card-tier > span { display: grid; min-width: 0; gap: 3px; padding: 6px 8px; }
 .hud-card-tier small { color: #748783; font-size: 7px; font-weight: 850; }
