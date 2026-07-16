@@ -1022,9 +1022,8 @@ fn classify_archetype(
 fn item_catalog() -> &'static HashMap<i64, ItemSignals> {
     static CATALOG: OnceLock<HashMap<i64, ItemSignals>> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let payload: Value =
-            serde_json::from_str(include_str!("../resources/ddragon-item-16.13.1.json"))
-                .unwrap_or(Value::Null);
+        let payload: Value = serde_json::from_str(include_str!("../resources/ddragon-item.json"))
+            .unwrap_or(Value::Null);
         payload
             .get("data")
             .and_then(Value::as_object)
