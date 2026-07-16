@@ -293,6 +293,26 @@ pub struct LocalBuildRecommendation {
     pub algorithm_version: &'static str,
     pub inventory_semantics: &'static str,
     pub caveats: Vec<String>,
+    pub global: Option<GlobalBuild>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CorpusBuildItem {
+    pub item_id: i64,
+    pub selection_rate: f64,
+    pub sample_games: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalBuild {
+    pub source: &'static str,
+    pub patch: String,
+    pub champion_win_rate: Option<f64>,
+    pub sample_games: i64,
+    pub confidence: f64,
+    pub core_items: Vec<CorpusBuildItem>,
 }
 
 #[derive(Debug, Clone, Serialize)]

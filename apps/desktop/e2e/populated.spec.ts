@@ -98,7 +98,7 @@ test("populated dashboard keeps context visible and toggles match details", asyn
           list_aram_history: [], recommend_aram_build: { state: "available", championName: "Seraphine", itemIds: [6653, 3089, 3135], sampleGames: 8, confidence: 0.44, algorithmVersion: "personal-aram-item-frequency-v1", inventorySemantics: "unordered_late_game_inventory", caveats: [] },
           recommend_aram_strategy: strategyValue, sync_overlay: null, preview_overlay: null,
           get_desktop_preferences: { overlayShortcut: "Ctrl+Shift+H", overlayEnabled: true },
-          check_for_update: { state: "up_to_date", currentVersion: "1.0.0-beta.1", latestVersion: null, notes: null, message: "Houma.gg est a jour." },
+          check_for_update: { state: "up_to_date", currentVersion: "1.0.0-beta.2", latestVersion: null, notes: null, message: "Houma.gg est a jour." },
         };
         if (command === "set_aram_playstyle") return args.style;
         return values[command] ?? null;
@@ -173,7 +173,7 @@ test("populated overlay preview shows adaptive paths and augment affinity", asyn
           recommend_aram_build: { state: "available", championName: "Seraphine", itemIds: [6653, 3089, 3135], sampleGames: 8, confidence: 0.44, algorithmVersion: "personal-aram-item-frequency-v1", inventorySemantics: "unordered_late_game_inventory", caveats: [] },
           recommend_aram_strategy: strategyValue,
           get_desktop_preferences: { overlayShortcut: "Ctrl+Shift+H", overlayEnabled: true },
-          check_for_update: { state: "up_to_date", currentVersion: "1.0.0-beta.1", latestVersion: null, notes: null, message: "Houma.gg est a jour." },
+          check_for_update: { state: "up_to_date", currentVersion: "1.0.0-beta.2", latestVersion: null, notes: null, message: "Houma.gg est a jour." },
         };
         return values[command] ?? null;
       },

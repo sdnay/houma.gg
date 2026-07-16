@@ -196,6 +196,19 @@ export interface AramProfile {
   readonly frequentTeammates: readonly FrequentTeammate[];
   readonly recentMatches: readonly CompletedAramMatch[];
 }
+export interface CorpusBuildItem {
+  readonly itemId: number;
+  readonly selectionRate: number;
+  readonly sampleGames: number;
+}
+export interface GlobalBuild {
+  readonly source: string;
+  readonly patch: string;
+  readonly championWinRate: number | null;
+  readonly sampleGames: number;
+  readonly confidence: number;
+  readonly coreItems: readonly CorpusBuildItem[];
+}
 export interface LocalBuildRecommendation {
   readonly state: "available" | "insufficient_data";
   readonly championName: string;
@@ -205,6 +218,7 @@ export interface LocalBuildRecommendation {
   readonly algorithmVersion: "personal-aram-item-frequency-v1";
   readonly inventorySemantics: "unordered_late_game_inventory";
   readonly caveats: readonly string[];
+  readonly global: GlobalBuild | null;
 }
 
 export type AramPlaystyle = "adaptive" | "support" | "burst" | "burn" | "carry" | "frontline";

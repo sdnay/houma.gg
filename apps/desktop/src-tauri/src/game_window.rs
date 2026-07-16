@@ -38,6 +38,14 @@ mod platform {
         search.bounds
     }
 
+    /// Force l'overlay au premier plan (HWND_TOPMOST).
+    ///
+    /// Windows peut retirer une fenetre du rang topmost quand une autre fenetre
+    /// topmost (le client de jeu par exemple) passe devant. Cette fonction est
+    /// donc re-appelee a chaque cycle de poll de l'overlay (`fit_overlay_to_game`)
+    /// et de la fenetre principale (`sync_overlay`) pour reasserter le rang.
+    /// On n'ajoute volontairement aucun style de fenetre supplementaire ici :
+    /// tout changement de fenetrage doit etre valide par un build Windows reel.
     pub fn pin_overlay_topmost(window: &tauri::WebviewWindow) -> Result<(), String> {
         let raw_window = window
             .hwnd()

@@ -69,3 +69,19 @@ jobs:
           uploadUpdaterJson: true
           uploadUpdaterSignatures: true
           updaterJsonPreferNsis: true
+      - name: Publish rolling beta updater manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          # The versioned release is a prerelease, which GitHub excludes from
+          # /releases/latest. Mirror its updater manifest onto a fixed rolling
+          # "desktop-latest" release so the beta channel stays discoverable.
+          $dir = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/updater"
+          gh release download "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --dir "$dir" --pattern "latest.json"
+          gh release view desktop-latest --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create desktop-latest --repo "$env:GITHUB_REPOSITORY" --prerelease --title "Houma.gg desktop (canal beta)" --notes "Manifeste updater mobile du canal beta ; pointe vers la derniere version signee."
+          }
+          gh release upload desktop-latest --repo "$env:GITHUB_REPOSITORY" --clobber "$dir/latest.json"

@@ -495,6 +495,7 @@ impl AramCache {
                 "No purchase order is inferred; adapt to the current threats and shop state."
                     .to_string(),
             ],
+            global: None,
         })
     }
 
@@ -663,6 +664,7 @@ fn insufficient(champion: &str, sample_games: i64) -> LocalBuildRecommendation {
             "At least three distinct late-game ARAM sessions are required.".to_string(),
             "No purchase order is inferred.".to_string(),
         ],
+        global: None,
     }
 }
 fn json<T: serde::Serialize>(value: &T) -> Result<String, String> {
