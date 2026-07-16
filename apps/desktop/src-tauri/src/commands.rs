@@ -539,7 +539,7 @@ pub fn champion_augment_guide(
         .lock()
         .map_err(|_| "Local ARAM cache lock failed".to_string())?
         .playstyle(&champion_name)?;
-    Ok(advice::champion_augment_guide(&champion_name, &style, 12))
+    Ok(advice::champion_augment_guide(&champion_name, &style, 200))
 }
 
 #[tauri::command]

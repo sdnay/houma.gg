@@ -87,7 +87,7 @@ const strategy = {
 
 test("populated dashboard keeps context visible and toggles match details", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.addInitScript(({ profileValue, liveValue, strategyValue }) => {
+  await page.addInitScript(({ profileValue, liveValue, strategyValue, augmentsValue }) => {
     const internals = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
       invoke: async (command: string, args: Record<string, unknown> = {}) => {
@@ -96,7 +96,7 @@ test("populated dashboard keeps context visible and toggles match details", asyn
           connected_account: { gameName: "S A Y", tagLine: "SDN4Y", profileIconId: 29, profileIconDataUrl: "/assets/ddragon/16.13.1/champion/Seraphine.png", summonerLevel: 166 },
           sync_aram_profile: profileValue, observe_live_aram: liveValue, read_champ_select: null,
           list_aram_history: [], recommend_aram_build: { state: "available", championName: "Seraphine", itemIds: [6653, 3089, 3135], sampleGames: 8, confidence: 0.44, algorithmVersion: "personal-aram-item-frequency-v1", inventorySemantics: "unordered_late_game_inventory", caveats: [], global: null },
-          champion_augment_guide: augments,
+          champion_augment_guide: augmentsValue,
           recommend_aram_strategy: strategyValue, sync_overlay: null, preview_overlay: null,
           get_desktop_preferences: { overlayShortcut: "Ctrl+Shift+H", overlayEnabled: true },
           check_for_update: { state: "up_to_date", currentVersion: "1.0.0-beta.2", latestVersion: null, notes: null, message: "Houma.gg est a jour." },
@@ -106,7 +106,7 @@ test("populated dashboard keeps context visible and toggles match details", asyn
       },
     };
     Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: internals });
-  }, { profileValue: profile, liveValue: live, strategyValue: strategy });
+  }, { profileValue: profile, liveValue: live, strategyValue: strategy, augmentsValue: augments });
 
   const consoleErrors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
