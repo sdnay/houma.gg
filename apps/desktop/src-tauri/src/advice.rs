@@ -3,17 +3,17 @@ use std::{collections::HashMap, sync::OnceLock};
 use serde::Deserialize;
 
 use crate::models::{
-    AramAugment, AugmentAffinity, LiveAramSnapshot, LiveStrategyRecommendation,
-    SkillRecommendation, StrategyItem, StrategyPath,
+    AramAugment, AugmentAffinity, CorpusBuildItem, GlobalBuild, LiveAramSnapshot,
+    LiveStrategyRecommendation, LocalBuildRecommendation, SkillRecommendation, StrategyItem,
+    StrategyPath,
 };
 
-const CHAMPION_DATA: &str =
-    include_str!("../../../web/public/assets/ddragon/16.13.1/data/en_US/champion.json");
-const ITEM_DATA: &str =
-    include_str!("../../../web/public/assets/ddragon/16.13.1/data/en_US/item.json");
+const CHAMPION_DATA: &str = include_str!("../resources/ddragon-champion-16.13.1.json");
+const ITEM_DATA: &str = include_str!("../resources/ddragon-item-16.13.1.json");
 const AUGMENT_DATA: &str = include_str!("../resources/communitydragon-arena-en_us-2026-07-14.json");
 const CHAMPION_SPELL_DATA: &str =
     include_str!("../resources/ddragon-champion-spells-en_us-16.13.1.json");
+const ARAM_CORPUS_DATA: &str = include_str!("../resources/aram-corpus.json");
 
 #[derive(Debug, Deserialize)]
 struct ChampionRoot {
@@ -54,6 +54,10 @@ struct AugmentMechanics {
     desc: String,
     #[serde(default)]
     tooltip: String,
+    #[serde(default)]
+    id: i64,
+    #[serde(default)]
+    rarity: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -127,6 +131,141 @@ fn champion_spells() -> &'static ChampionSpellRoot {
     VALUE.get_or_init(|| {
         serde_json::from_str(CHAMPION_SPELL_DATA).expect("bundled champion spell data is valid")
     })
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusBundle {
+    #[serde(default)]
+    patch: String,
+    #[serde(default)]
+    champions: Vec<CorpusChampionEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusChampionEntry {
+    champion_id: i64,
+    #[serde(default)]
+    observations: i64,
+    #[serde(default)]
+    win_rate: Option<f64>,
+    #[serde(default)]
+    items: Vec<CorpusItemEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CorpusItemEntry {
+    item_id: i64,
+    #[serde(default)]
+    selection_rate: f64,
+    #[serde(default)]
+    observations: i64,
+}
+
+struct CorpusIndex {
+    patch: String,
+    champions: HashMap<i64, CorpusChampionEntry>,
+}
+
+fn aram_corpus() -> &'static CorpusIndex {
+    static VALUE: OnceLock<CorpusIndex> = OnceLock::new();
+    VALUE.get_or_init(|| {
+        let bundle: CorpusBundle =
+            serde_json::from_str(ARAM_CORPUS_DATA).expect("bundled ARAM corpus is valid");
+        let champions = bundle
+            .champions
+            .into_iter()
+            .map(|entry| (entry.champion_id, entry))
+            .collect();
+        CorpusIndex {
+            patch: bundle.patch,
+            champions,
+        }
+    })
+}
+
+/// Build recommendation from the observed global ARAM corpus, covering any
+/// champion present in the bundle even one the local player never played.
+/// Items are ranked by observed selection frequency (descriptive), never as a
+/// purchase order.
+pub fn global_build(champion_name: &str, max_items: usize) -> Option<GlobalBuild> {
+    let champion = champion_by_name(champion_name)?;
+    let champion_id = champion.key.parse::<i64>().ok()?;
+    let entry = aram_corpus().champions.get(&champion_id)?;
+    build_from_entry(entry, &aram_corpus().patch, max_items)
+}
+
+/// Overlay global corpus coverage onto a personal recommendation. When the
+/// corpus covers the champion, the build becomes available even without any
+/// personal history; the personal frequency stays as a personalization.
+pub fn attach_global_build(recommendation: &mut LocalBuildRecommendation) {
+    let global = global_build(&recommendation.champion_name, 6);
+    if global.is_some() && recommendation.state == "insufficient_data" {
+        recommendation.state = "available";
+    }
+    recommendation.global = global;
+}
+
+fn build_from_entry(
+    entry: &CorpusChampionEntry,
+    patch: &str,
+    max_items: usize,
+) -> Option<GlobalBuild> {
+    if entry.observations <= 0 || entry.items.is_empty() {
+        return None;
+    }
+    let mut ranked = entry
+        .items
+        .iter()
+        .filter(|item| item_available_on_aram(item.item_id))
+        .cloned()
+        .collect::<Vec<_>>();
+    ranked.sort_by(|left, right| {
+        right
+            .selection_rate
+            .partial_cmp(&left.selection_rate)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(right.observations.cmp(&left.observations))
+            .then(left.item_id.cmp(&right.item_id))
+    });
+    let core_items = ranked
+        .into_iter()
+        .take(max_items)
+        .map(|item| CorpusBuildItem {
+            item_id: item.item_id,
+            selection_rate: round_rate(item.selection_rate),
+            sample_games: item.observations,
+        })
+        .collect::<Vec<_>>();
+    if core_items.is_empty() {
+        return None;
+    }
+    Some(GlobalBuild {
+        source: "global_corpus",
+        patch: patch.to_string(),
+        champion_win_rate: entry.win_rate.map(round_rate),
+        sample_games: entry.observations,
+        confidence: corpus_confidence(entry.observations),
+        core_items,
+    })
+}
+
+fn item_available_on_aram(id: i64) -> bool {
+    match items().data.get(&id.to_string()) {
+        Some(data) => data.maps.get("12") != Some(&false),
+        None => true,
+    }
+}
+
+fn corpus_confidence(observations: i64) -> f64 {
+    let observations = observations.max(0) as f64;
+    round_rate((observations / (observations + 200.0)).min(0.9))
+}
+
+fn round_rate(value: f64) -> f64 {
+    (value * 1000.0).round() / 1000.0
 }
 
 pub fn decorate_augments(champion_id: i64, archetype: &str, augments: &mut [AramAugment]) {
@@ -285,6 +424,60 @@ pub fn augment_affinity(
         basis: "affinite-kit-v1".to_string(),
         reasons,
     })
+}
+
+/// General, pre-known augment affinity guide for a champion's kit.
+///
+/// Computes the mechanical kit affinity of the whole bundled augment catalog for
+/// the champion, independent of any live session: no reroll reading, no session
+/// signal, and never a win rate. Entries are returned sorted by kit affinity so
+/// the strongest-fit cards surface first, usable before and during a game.
+pub fn champion_augment_guide(
+    champion_name: &str,
+    archetype: &str,
+    limit: usize,
+) -> Vec<AramAugment> {
+    let Some(champion) = champion_by_name(champion_name) else {
+        return Vec::new();
+    };
+    let champion_id = champion.key.parse::<i64>().unwrap_or_default();
+    let mut guide = augment_mechanics()
+        .values()
+        .map(|mechanics| {
+            let mut augment = AramAugment {
+                id: mechanics.id,
+                name: mechanics.name.clone(),
+                api_name: mechanics.api_name.clone(),
+                rarity: rarity_label(mechanics.rarity).to_string(),
+                icon_data_url: None,
+                affinity: None,
+            };
+            augment.affinity = augment_affinity(champion_id, archetype, &augment);
+            augment
+        })
+        .collect::<Vec<_>>();
+    guide.sort_by(|left, right| {
+        let left_score = left.affinity.as_ref().map(|value| value.score).unwrap_or(0);
+        let right_score = right
+            .affinity
+            .as_ref()
+            .map(|value| value.score)
+            .unwrap_or(0);
+        right_score
+            .cmp(&left_score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    guide.truncate(limit);
+    guide
+}
+
+fn rarity_label(rarity: i64) -> &'static str {
+    match rarity {
+        0 => "silver",
+        1 => "gold",
+        2 => "prismatic",
+        _ => "unknown",
+    }
 }
 
 pub fn recommend_live_strategy(
@@ -1086,5 +1279,76 @@ mod tests {
         assert!(recommendation.available_now);
         assert_eq!(recommendation.slot, "R");
         assert_eq!(recommendation.next_rank, 1);
+    }
+
+    #[test]
+    fn global_build_ranks_items_by_selection_frequency() {
+        let entry = super::CorpusChampionEntry {
+            champion_id: 147,
+            observations: 800,
+            win_rate: Some(0.53),
+            items: vec![
+                super::CorpusItemEntry {
+                    item_id: 6656,
+                    selection_rate: 0.70,
+                    observations: 560,
+                },
+                super::CorpusItemEntry {
+                    item_id: 3020,
+                    selection_rate: 0.75,
+                    observations: 600,
+                },
+            ],
+        };
+        let build = super::build_from_entry(&entry, "16.13", 6).expect("global build");
+        assert_eq!(build.source, "global_corpus");
+        assert_eq!(build.patch, "16.13");
+        assert_eq!(build.sample_games, 800);
+        assert_eq!(
+            build.core_items.first().map(|item| item.item_id),
+            Some(3020)
+        );
+        assert!(build.confidence > 0.0 && build.confidence <= 0.9);
+    }
+
+    #[test]
+    fn global_build_requires_observations_and_items() {
+        let empty = super::CorpusChampionEntry {
+            champion_id: 1,
+            observations: 0,
+            win_rate: None,
+            items: Vec::new(),
+        };
+        assert!(super::build_from_entry(&empty, "16.13", 6).is_none());
+    }
+
+    #[test]
+    fn champion_augment_guide_ranks_by_kit_affinity() {
+        let guide = super::champion_augment_guide("Seraphine", "Support", 12);
+        assert!(!guide.is_empty());
+        assert!(guide.len() <= 12);
+        for pair in guide.windows(2) {
+            let higher = pair[0]
+                .affinity
+                .as_ref()
+                .map(|value| value.score)
+                .unwrap_or(0);
+            let lower = pair[1]
+                .affinity
+                .as_ref()
+                .map(|value| value.score)
+                .unwrap_or(0);
+            assert!(higher >= lower);
+        }
+        assert!(guide.iter().all(|augment| augment
+            .affinity
+            .as_ref()
+            .map(|value| value.basis.as_str())
+            == Some("affinite-kit-v1")));
+    }
+
+    #[test]
+    fn champion_augment_guide_is_empty_for_unknown_champion() {
+        assert!(super::champion_augment_guide("NotAChampion", "adaptive", 12).is_empty());
     }
 }

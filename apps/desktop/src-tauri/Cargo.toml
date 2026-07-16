@@ -1,6 +1,6 @@
 [package]
 name = "houma-aram"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 description = "Houma.gg local, read-only ARAM companion"
 authors = ["Houma.gg"]
 edition = "2021"

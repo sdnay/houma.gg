@@ -43,6 +43,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
   captureLiveAram,
+  championAugmentGuide,
   checkForUpdate,
   connectedAccount,
   emptyAramProfile,
@@ -98,14 +99,15 @@ export function App() {
   const [profile, setProfile] = useState<AramProfile>(() => emptyAramProfile());
   const [champions, setChampions] = useState<ReadonlyMap<number, ChampionReference>>(() => new Map());
   const [build, setBuild] = useState<LocalBuildRecommendation | null>(null);
+  const [augmentGuide, setAugmentGuide] = useState<readonly AramAugment[]>([]);
   const [strategy, setStrategy] = useState<LiveStrategyRecommendation | null>(null);
   const [preferences, setPreferences] = useState<DesktopPreferences>({ overlayShortcut: "Ctrl+Shift+H", overlayEnabled: true });
-  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>({ state: "checking", currentVersion: "1.0.0-beta.1", latestVersion: null, notes: null, message: "Verification de la version." });
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus>({ state: "checking", currentVersion: "1.0.0-beta.2", latestVersion: null, notes: null, message: "Verification de la version." });
   const [updateBusy, setUpdateBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const overlayActive = useRef(false);
+  const [overlayAttachable, setOverlayAttachable] = useState(true);
   const previousLive = useRef(false);
   const accountLoaded = useRef(false);
   const clientWasReady = useRef(false);
@@ -145,10 +147,11 @@ export function App() {
       setDraft(nextDraft);
 
       const shouldShowOverlay = nextLive !== null;
-      if (shouldShowOverlay !== overlayActive.current) {
-        await syncOverlay(shouldShowOverlay);
-        overlayActive.current = shouldShowOverlay;
-      }
+      // Reasserte l'overlay a chaque cycle : re-epingle le topmost periodiquement
+      // et remonte la calabilite. overlayFit vaut null quand le jeu tourne en plein
+      // ecran exclusif (overlay non calable) : on invite alors au mode Sans bordure.
+      const overlayFit = await syncOverlay(shouldShowOverlay);
+      setOverlayAttachable(overlayFit !== null);
 
       if (nextLive) {
         const recommendations: Promise<void>[] = [];
@@ -204,6 +207,14 @@ export function App() {
     }, 2_500);
     return () => { window.clearTimeout(updateTimer); };
   }, [refreshProfile]);
+
+  const guideChampion = live?.championName ?? (profile.topChampionId ? champions.get(profile.topChampionId)?.name ?? null : null);
+  useEffect(() => {
+    if (!guideChampion) { setAugmentGuide([]); return; }
+    let cancelled = false;
+    void championAugmentGuide(guideChampion).then((guide) => { if (!cancelled) setAugmentGuide(guide); }).catch(() => { if (!cancelled) setAugmentGuide([]); });
+    return () => { cancelled = true; };
+  }, [guideChampion]);
 
   const capture = async () => {
     setBusy(true);
@@ -303,6 +314,7 @@ export function App() {
         <button type="button" title="Tout actualiser" disabled={profileBusy} onClick={() => void Promise.all([refreshLive(), refreshProfile()])}><RefreshCw className={profileBusy ? "is-spinning" : ""} aria-hidden="true" /></button>
       </header>
       {error ? <div className="desktop-error" role="alert"><CircleAlert aria-hidden="true" />{error}</div> : null}
+      {live && preferences.overlayEnabled && !overlayAttachable ? <div className="desktop-hint" role="status"><Maximize2 aria-hidden="true" /><span><strong>League est en plein ecran exclusif</strong><small>Passe en Sans bordure (Parametres &gt; Video &gt; Mode d'affichage &gt; Sans bordure) pour afficher l'overlay Houma.gg par-dessus le jeu.</small></span></div> : null}
 
       <AramProfileView account={account} profile={profile} champions={champions} busy={profileBusy} />
 
@@ -311,6 +323,7 @@ export function App() {
         <DraftCapture snapshot={draft} champions={champions} />
         <BuildPanel build={build} live={live} observationCount={observations.length} />
         <StrategyPanel strategy={strategy} live={live} onPlaystyle={changePlaystyle} />
+        <AugmentGuidePanel champion={guideChampion} guide={augmentGuide} />
         <ApplicationPanel preferences={preferences} updateStatus={updateStatus} busy={updateBusy} onShortcut={changeOverlayShortcut} onToggleOverlay={toggleOverlay} onCheckUpdate={refreshUpdate} onInstallUpdate={applyUpdate} />
       </section>
 
@@ -521,7 +534,15 @@ function DraftCapture({ snapshot, champions }: { readonly snapshot: ChampSelectS
 }
 
 function BuildPanel({ build, live, observationCount }: { readonly build: LocalBuildRecommendation | null; readonly live: LiveAramSnapshot | null; readonly observationCount: number }) {
-  return <section className="tool-panel build-panel"><header><div><span>HISTORIQUE PERSONNEL</span><h2>Inventaire observe</h2></div><Database aria-hidden="true" /></header>{build?.state === "available" ? <><div className="build-items">{build.itemIds.map((id) => <ItemIcon id={id} name={`Objet ${String(id)}`} key={id} large />)}</div><div className="build-evidence"><span><strong>{build.sampleGames}</strong><small>parties</small></span><span><strong>{Math.round(build.confidence * 100)}%</strong><small>confiance</small></span></div><p>Objets tardifs frequents, sans ordre d'achat invente.</p></> : <div className="tool-empty"><Database aria-hidden="true" /><span><strong>{live ? `Encore des parties ${live.championName} necessaires` : "Aucun champion actif"}</strong><small>{observationCount}/3 observations tardives disponibles.</small></span></div>}</section>;
+  const owned = new Set((live?.items ?? []).map((item) => item.id));
+  const global = build?.global ?? null;
+  const nextItem = live && global ? global.coreItems.find((item) => !owned.has(item.itemId)) ?? null : null;
+  const personal = build?.state === "available" && build.itemIds.length > 0 && build.sampleGames >= 3 ? build : null;
+  return <section className="tool-panel build-panel"><header><div><span>BUILD ARAM</span><h2>Objets recommandes</h2></div><Database aria-hidden="true" /></header>{global ? <div className="build-global"><div className="build-source"><span className="build-source-tag">META ARAM</span><small>Patch {global.patch}{global.championWinRate !== null ? ` / ${String(Math.round(global.championWinRate * 100))}% victoires champion` : ""}</small><span className="build-conf"><strong>{Math.round(global.confidence * 100)}%</strong><small>confiance</small></span></div><div className="build-items">{global.coreItems.map((item) => <ItemIcon id={item.itemId} name={`Objet ${String(item.itemId)} / ${String(Math.round(item.selectionRate * 100))}% des parties`} key={item.itemId} large owned={owned.has(item.itemId)} next={nextItem?.itemId === item.itemId} />)}</div>{nextItem ? <p className="build-next"><ChevronRight aria-hidden="true" />Prochain objet frequent : <strong>Objet {nextItem.itemId}</strong> ({Math.round(nextItem.selectionRate * 100)}% des parties)</p> : null}<p>{global.sampleGames} parties observees / frequence descriptive, sans ordre d'achat impose.</p></div> : null}{personal ? <div className="build-personal"><span className="build-source-tag build-source-tag--personal">TON HISTORIQUE</span><div className="build-items">{personal.itemIds.map((id) => <ItemIcon id={id} name={`Objet ${String(id)}`} key={id} owned={owned.has(id)} />)}</div><span className="build-conf"><strong>{personal.sampleGames}</strong><small>parties</small></span></div> : null}{!global && !personal ? <div className="tool-empty"><Database aria-hidden="true" /><span><strong>{live ? `Corpus global indisponible pour ${live.championName}` : "Aucun champion actif"}</strong><small>{observationCount}/3 observations perso, ou bundle corpus vide.</small></span></div> : null}</section>;
+}
+
+function AugmentGuidePanel({ champion, guide }: { readonly champion: string | null; readonly guide: readonly AramAugment[] }) {
+  return <section className="tool-panel augment-guide-panel"><header><div><span>GUIDE AUGMENTS</span><h2>{champion ? `Affinite de kit ${champion}` : "Affinite de kit"}</h2></div><WandSparkles aria-hidden="true" /></header>{champion && guide.length ? <div className="augment-guide-list">{guide.map((augment) => { const tier = augment.affinity?.tier ?? "N/E"; return <article className={`augment-guide-row augment-guide-row--${tier.toLowerCase()}`} key={augment.apiName}><em className={`augment-tier augment-tier--${tier === "N/E" ? "ne" : tier.toLowerCase()}`}>{tier}</em><span><strong>{augment.name}</strong><small>{augment.affinity?.reasons.join(" ") ?? rarityLabel(augment.rarity)}</small></span></article>; })}</div> : <div className="tool-empty"><WandSparkles aria-hidden="true" /><span><strong>{champion ? "Guide indisponible" : "Aucun champion actif"}</strong><small>Affinite mecanique par kit, consultable avant et pendant la partie.</small></span></div>}<footer className="augment-guide-note">Affinite de kit (OP/S/A/B/C/D), guide general pre-connu. Jamais un taux de victoire ni une lecture de la partie en cours.</footer></section>;
 }
 
 function StrategyPanel({ strategy, live, onPlaystyle }: { readonly strategy: LiveStrategyRecommendation | null; readonly live: LiveAramSnapshot | null; readonly onPlaystyle: (style: AramPlaystyle) => Promise<void> }) {
@@ -548,7 +569,7 @@ function AugmentIcon({ augment, large = false }: { readonly augment: AramAugment
 function ChampionPortrait({ reference, championId, compact = false }: { readonly reference?: ChampionReference | undefined; readonly championId?: number | undefined; readonly compact?: boolean }) { const name = reference?.name ?? `Champion ${String(championId ?? "")}`; return <span className={compact ? "champion-portrait champion-portrait--compact" : "champion-portrait"}><span>{reference?.name.slice(0, 2).toUpperCase() ?? championId ?? "?"}</span>{reference ? <img src={`/assets/ddragon/16.13.1/champion/${reference.dataDragonId}.png`} alt={name} onError={(event) => { event.currentTarget.hidden = true; }} /> : null}</span>; }
 function ChampionPortraitByName({ name, compact = false }: { readonly name: string; readonly compact?: boolean }) { return <span className={compact ? "champion-portrait champion-portrait--compact" : "champion-portrait"}><span>{name.slice(0, 2).toUpperCase()}</span><img src={`/assets/ddragon/16.13.1/champion/${dataDragonName(name)}.png`} alt={name} onError={(event) => { event.currentTarget.hidden = true; }} /></span>; }
 function ProfileIcon({ account, large = false }: { readonly account: ConnectedAccount; readonly large?: boolean }) { return <span className={large ? "profile-icon profile-icon--large" : "profile-icon"}><CircleUserRound aria-hidden="true" />{account.profileIconDataUrl ? <img src={account.profileIconDataUrl} alt="Icone de profil League" /> : null}</span>; }
-function ItemIcon({ id, name, large = false }: { readonly id: number; readonly name: string; readonly large?: boolean }) { return <span className={`item-icon${large ? " item-icon--large" : ""}`} title={name}><span>{id}</span><img src={`/assets/ddragon/16.13.1/item/${String(id)}.png`} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /></span>; }
+function ItemIcon({ id, name, large = false, owned = false, next = false }: { readonly id: number; readonly name: string; readonly large?: boolean; readonly owned?: boolean; readonly next?: boolean }) { return <span className={`item-icon${large ? " item-icon--large" : ""}${owned ? " item-icon--owned" : ""}${next ? " item-icon--next" : ""}`} title={name}><span>{id}</span><img src={`/assets/ddragon/16.13.1/item/${String(id)}.png`} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /></span>; }
 
 function statusView(probe: ClientProbe, live: LiveAramSnapshot | null) { if (live) return { title: "ARAM detectee", detail: `Mis a jour ${formatTime(live.observedAt)}`, tone: "online", icon: Activity }; if (probe.state === "desktop_unavailable") return { title: "Bridge indisponible", detail: "Aucune donnee simulee", tone: "warning", icon: CircleAlert }; if (probe.state === "client_ready" || probe.state === "in_game") return { title: "Client League connecte", detail: probe.phase ?? "Pret", tone: "online", icon: Gamepad2 }; return { title: "Client League hors ligne", detail: "Mode cache local", tone: "offline", icon: WifiOff }; }
 function kda(match: CompletedAramMatch) { return (match.kills + match.assists) / Math.max(1, match.deaths); }

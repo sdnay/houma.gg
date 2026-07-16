@@ -15,9 +15,9 @@ use crate::{
     game_window::{self, GameWindowBounds},
     lcu, live_client,
     models::{
-        AppUpdateStatus, AramHistoryEntry, AramProfile, ChampSelectSnapshot, ClientProbe,
-        ConnectedAccount, DesktopPreferences, LiveAramSnapshot, LiveStrategyRecommendation,
-        LocalBuildRecommendation, OverlayPreview,
+        AppUpdateStatus, AramAugment, AramHistoryEntry, AramProfile, ChampSelectSnapshot,
+        ClientProbe, ConnectedAccount, DesktopPreferences, LiveAramSnapshot,
+        LiveStrategyRecommendation, LocalBuildRecommendation, OverlayPreview,
     },
 };
 
@@ -36,38 +36,52 @@ pub fn sync_overlay(
     active: bool,
     app: AppHandle,
     state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<Option<GameWindowBounds>, String> {
     state.game_active.store(active, Ordering::Relaxed);
     let window = overlay_window(&app)?;
     if active && state.overlay_enabled.load(Ordering::Relaxed) {
         state.overlay_preview_open.store(false, Ordering::Relaxed);
-        show_live_overlay(&window).map(|_| ())
+        // Renvoie Some(bounds) si l'overlay a pu se caler sur le jeu, None si le
+        // jeu est en plein ecran exclusif (non calable). La fenetre principale
+        // s'en sert pour inviter au mode Sans bordure.
+        show_live_overlay(&window)
     } else if state.overlay_preview_open.load(Ordering::Relaxed) {
-        Ok(())
+        Ok(None)
     } else {
         set_overlay_mode(&window, "hidden")?;
         window
             .hide()
-            .map_err(|error| format!("ARAM overlay could not be hidden: {error}"))
+            .map_err(|error| format!("ARAM overlay could not be hidden: {error}"))?;
+        Ok(None)
     }
 }
 
 #[tauri::command]
 pub fn fit_overlay_to_game(app: AppHandle) -> Result<Option<GameWindowBounds>, String> {
     let window = overlay_window(&app)?;
-    let bounds = fit_overlay_window(&window)?;
+    let Some(bounds) = fit_overlay_window(&window)? else {
+        // Jeu non calable (plein ecran exclusif) : masquer plutot que re-epingler.
+        // pin_overlay_topmost utilise SWP_SHOWWINDOW et re-afficherait sinon
+        // l'overlay sur le bureau derriere le jeu.
+        set_overlay_mode(&window, "hidden")?;
+        window
+            .hide()
+            .map_err(|error| format!("ARAM overlay could not be hidden: {error}"))?;
+        return Ok(None);
+    };
     window
         .set_always_on_top(true)
         .map_err(|error| format!("ARAM overlay topmost state failed: {error}"))?;
     game_window::pin_overlay_topmost(&window)?;
-    Ok(bounds)
+    Ok(Some(bounds))
 }
 
 fn fit_overlay_window(window: &WebviewWindow) -> Result<Option<GameWindowBounds>, String> {
     let Some(bounds) = game_window::league_game_window_bounds() else {
-        window
-            .set_fullscreen(true)
-            .map_err(|error| format!("ARAM overlay fallback fullscreen failed: {error}"))?;
+        // Fenetre jeu introuvable = quasi toujours plein ecran exclusif.
+        // Un overlay TOPMOST ne peut pas passer au-dessus du plein ecran exclusif,
+        // et le forcer en fullscreen ne ferait que couvrir le bureau derriere le jeu.
+        // On renvoie None : l'appelant garde l'overlay masque.
         return Ok(None);
     };
 
@@ -84,7 +98,15 @@ fn fit_overlay_window(window: &WebviewWindow) -> Result<Option<GameWindowBounds>
 }
 
 fn show_live_overlay(window: &WebviewWindow) -> Result<Option<GameWindowBounds>, String> {
-    let bounds = fit_overlay_window(window)?;
+    let Some(bounds) = fit_overlay_window(window)? else {
+        // Impossible de se caler sur le jeu (plein ecran exclusif) : on masque
+        // plutot que de couvrir le bureau.
+        set_overlay_mode(window, "hidden")?;
+        window
+            .hide()
+            .map_err(|error| format!("ARAM overlay could not be hidden: {error}"))?;
+        return Ok(None);
+    };
     window
         .set_always_on_top(true)
         .map_err(|error| format!("ARAM overlay topmost state failed: {error}"))?;
@@ -102,7 +124,7 @@ fn show_live_overlay(window: &WebviewWindow) -> Result<Option<GameWindowBounds>,
         .show()
         .map_err(|error| format!("ARAM overlay could not be shown: {error}"))?;
     game_window::pin_overlay_topmost(window)?;
-    Ok(bounds)
+    Ok(Some(bounds))
 }
 
 pub fn handle_overlay_shortcut(app: &AppHandle) {
@@ -495,11 +517,29 @@ pub fn recommend_aram_build(
     if champion_name.trim().is_empty() || champion_name.len() > 80 {
         return Err("Champion name is invalid".to_string());
     }
-    state
+    let mut recommendation = state
         .cache
         .lock()
         .map_err(|_| "Local ARAM cache lock failed".to_string())?
-        .recommend(&champion_name)
+        .recommend(&champion_name)?;
+    advice::attach_global_build(&mut recommendation);
+    Ok(recommendation)
+}
+
+#[tauri::command]
+pub fn champion_augment_guide(
+    champion_name: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<AramAugment>, String> {
+    if champion_name.trim().is_empty() || champion_name.len() > 80 {
+        return Err("Champion name is invalid".to_string());
+    }
+    let style = state
+        .cache
+        .lock()
+        .map_err(|_| "Local ARAM cache lock failed".to_string())?
+        .playstyle(&champion_name)?;
+    Ok(advice::champion_augment_guide(&champion_name, &style, 12))
 }
 
 #[tauri::command]

@@ -90,6 +90,7 @@ pub fn run() {
             commands::capture_live_aram,
             commands::list_aram_history,
             commands::recommend_aram_build,
+            commands::champion_augment_guide,
             commands::recommend_aram_strategy,
             commands::set_aram_playstyle,
             commands::get_desktop_preferences,

@@ -1,0 +1,14 @@
+{
+  "algorithmVersion": "aram-global-corpus-v1",
+  "champions": [],
+  "coverageSemantics": "observed_not_exhaustive",
+  "generatedAt": null,
+  "inventorySemantics": "unordered_final_inventory",
+  "patch": "16.13",
+  "queueId": 2400,
+  "queueKey": "aram_mayhem",
+  "schema": "aram-corpus-desktop-v1",
+  "sourceContentSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "sourceMatchCount": 0,
+  "sourceParticipantCount": 0
+}

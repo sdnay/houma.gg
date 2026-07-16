@@ -84,10 +84,38 @@ name ou payload brut.
 
 ## Consommation Desktop
 
-Le webview desktop reste sans permission HTTP et les secrets Riot ne sont jamais embarques.
-Le chemin cible est un snapshot meta versionne, signe et livre par le canal de mise a jour
-Houma.gg. Jusqu'a publication d'un tel snapshot reel, le desktop conserve son fallback local
-et ne fabrique pas de statistiques globales.
+Le webview desktop reste sans permission HTTP et les secrets Riot ne sont jamais embarques. Le
+corpus est livre au desktop comme un bundle statique versionne, sans acces reseau ni identifiant.
+
+Note : dans ce repo desktop-only, le pipeline de generation du corpus (ingestion Match-V5 +
+export) vit hors du repo. La commande ci-dessous s'execute depuis ce pipeline serveur separe ;
+le desktop ne fait que consommer le bundle produit.
+
+L'export lit le dernier run complete en base (Postgres peuple requis) et produit un artefact
+JSON `aram-corpus-desktop-v1` :
+
+```text
+uv run --env-file ../../.env lol-export-aram-corpus --patch 16.13 --queue-id 2400 --output ./artifacts
+# alias racine : pnpm --filter @lol/ingest export:aram-corpus -- --patch 16.13 --queue-id 2400 --output ./artifacts
+```
+
+L'export ecrit `aram-corpus-<patch>-q<queue>.json` puis affiche son `sha256` et `byteSize`. Le
+bundle contient, par champion : observations, taux de victoire du champion et bornes de Wilson,
+puis les objets finaux les plus frequents (selection, observations, bornes de victoire de
+l'objet). Les objets sont un classement de frequence non ordonne, jamais un ordre d'achat.
+Aucune metrique d'augment n'est exportee (`augment_outcome_metrics_enabled = false`).
+
+Embarquement (par patch) :
+
+1. copier l'artefact vers `apps/desktop/src-tauri/resources/aram-corpus.json` (nom fixe : le
+   patch est porte dans le JSON, donc le refresh reste un simple remplacement de fichier) ;
+2. mettre a jour l'entree `aram-corpus.json` de `apps/desktop/src-tauri/resources/manifest.json`
+   avec le nouveau `sha256` et `byteSize` ;
+3. reconstruire le binaire desktop (`include_str!` embarque le bundle a la compilation).
+
+Tant qu'aucun corpus reel n'est genere, un placeholder vide (`champions: []`) est embarque : le
+desktop detecte l'absence de couverture globale et retombe sur l'historique personnel, sans
+fabriquer de statistiques.
 
 ## Exploitation
 
