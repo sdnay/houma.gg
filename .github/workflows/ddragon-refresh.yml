@@ -1,0 +1,40 @@
+name: Data Dragon Refresh
+
+on:
+  schedule:
+    - cron: "0 9 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    name: Bundle latest Data Dragon data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Refresh bundled Data Dragon data
+        id: refresh
+        run: node scripts/refresh-ddragon.mjs
+      - name: Open pull request
+        if: steps.refresh.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.refresh.outputs.version }}"
+          branch="chore/ddragon-$version"
+          git config user.name "houma-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add apps/desktop/src-tauri/resources
+          git commit -m "chore(data): bundle Data Dragon $version"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" --title "chore(data): Data Dragon $version" --body "Mise a jour automatique des donnees Data Dragon embarquees (champion.json + item.json) vers $version. Relire, merger, puis bumper la version desktop et publier une release : l'app installee se met a jour via l'updater."

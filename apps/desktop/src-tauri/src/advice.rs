@@ -8,8 +8,8 @@ use crate::models::{
     StrategyPath,
 };
 
-const CHAMPION_DATA: &str = include_str!("../resources/ddragon-champion-16.13.1.json");
-const ITEM_DATA: &str = include_str!("../resources/ddragon-item-16.13.1.json");
+const CHAMPION_DATA: &str = include_str!("../resources/ddragon-champion.json");
+const ITEM_DATA: &str = include_str!("../resources/ddragon-item.json");
 const AUGMENT_DATA: &str = include_str!("../resources/communitydragon-arena-en_us-2026-07-14.json");
 const CHAMPION_SPELL_DATA: &str =
     include_str!("../resources/ddragon-champion-spells-en_us-16.13.1.json");

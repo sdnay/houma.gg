@@ -16,14 +16,14 @@
       "purpose": "Official champion spell names and descriptions used by the local skill recommendation engine."
     },
     {
-      "file": "ddragon-champion-16.13.1.json",
+      "file": "ddragon-champion.json",
       "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/16.13.1/data/en_US/champion.json",
       "retrievedAt": "2026-07-16",
       "sha256": "0c849c4b396ae34f0c0ae09010cbf8462fb5352b6489ea63f897e067740dc51c",
       "purpose": "Official champion summary (key, name, tags) used for champion resolution and kit-affinity heuristics; bundled to keep the desktop app autonomous."
     },
     {
-      "file": "ddragon-item-16.13.1.json",
+      "file": "ddragon-item.json",
       "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/16.13.1/data/en_US/item.json",
       "retrievedAt": "2026-07-16",
       "sha256": "568f2e6cd50baaefffdecfb713825b62a87b74b23d238fc20e57112c50dfd322",
